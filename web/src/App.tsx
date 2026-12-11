@@ -9,7 +9,8 @@ import { Highlights } from './Highlights.tsx';
 import { FundingMap } from './FundingMap.tsx';
 import { Spreads } from './Spreads.tsx';
 import { Method } from './Method.tsx';
-import { FundingBar, Icon, SkeletonRows, ThemeToggle } from './ui.tsx';
+import { CsvButton, FundingBar, Icon, SkeletonRows, ThemeToggle } from './ui.tsx';
+import { toCsv } from '../../shared/csv.ts';
 
 type Page = 'desk' | 'map' | 'spreads' | 'method';
 const PAGES: { id: Page; label: string }[] = [
@@ -135,6 +136,10 @@ export function App() {
             <option value="oi">Open interest</option>
           </select>
         </label>
+        <CsvButton name="carry-desk-assets" build={() => toCsv(
+          ['symbol', 'name', 'kind', 'best_venue', 'best_apr', 'best_solana_venue', 'best_solana_apr', 'oi_weighted_apr', 'median_apr', 'total_oi_usd', 'solana_token', 'solana_price_per_unit', 'premium', 'pool', 'dex'],
+          shown.map((r) => [r.symbol, r.name, r.kind, r.best?.market, r.best?.apr, r.bestSolana?.market, r.bestSolana?.apr, r.oiWeightedApr, r.medianApr, r.totalOiUsd,
+            r.spot[0]?.symbol, r.spot[0] ? (r.spot[0].pricePerUnit ?? r.spot[0].pool.priceUsd) : undefined, r.spot[0]?.premium, r.spot[0]?.pool.address, r.spot[0]?.pool.dex]))} />
         <span className="muted small grow-right live">{at ? `Updated ${ago(at)}` : 'Loading'}</span>
       </div>
 

@@ -378,3 +378,4 @@ body, .tablewrap, .panel section, .hl, .leg-tok, input, select { transition: bac
 .buyleg-row label { display: grid; gap: 4px; }
 .buyleg-row input { width: 110px; }
 .buyleg-row button img { vertical-align: -3px; margin-right: 4px; border-radius: 3px; }
+.csv { display: inline-flex; gap: 6px; align-items: center; }

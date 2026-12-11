@@ -3,6 +3,8 @@ import { spreads, type Matrix } from '../../shared/matrix.ts';
 import { api } from './api.ts';
 import { ago, bps, pct, usd } from './format.ts';
 import { venueName } from './venue-name.ts';
+import { CsvButton } from './ui.tsx';
+import { toCsv } from '../../shared/csv.ts';
 
 export function Spreads(props: { onOpen: (key: string, venueKey?: string) => void }) {
   const [m, setM] = useState<Matrix & { at: number }>();
@@ -39,6 +41,9 @@ export function Spreads(props: { onOpen: (key: string, venueKey?: string) => voi
         <label className="check"><input type="checkbox" checked={solanaOnly} onChange={(e) => setSolanaOnly(e.target.checked)} /> At least one leg on Solana</label>
         <label className="sortby">Size (USD per leg)<input type="number" min={100} step={100} value={size} onChange={(e) => setSize(Math.max(100, Number(e.target.value)))} style={{ width: 110 }} /></label>
         <label className="sortby">Hold (days)<input type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value)))} style={{ width: 80 }} /></label>
+        <CsvButton name="carry-desk-spreads" build={() => toCsv(
+          ['symbol', 'kind', 'short_venue', 'short_symbol', 'short_apr', 'long_venue', 'long_symbol', 'long_apr', 'spread_apr', 'fees_fraction', 'break_even_days', 'solana_leg'],
+          list.map((s) => [s.symbol, s.kind, s.short.market, s.short.symbol, s.short.apr, s.long.market, s.long.symbol, s.long.apr, s.spreadApr, s.feesFraction, s.breakEvenDays, s.solanaLeg]))} />
       </div>
       <div className="tablewrap">
         <table className="grid">

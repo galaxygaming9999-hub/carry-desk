@@ -80,3 +80,16 @@ export function FundingBar(props: { apr: number; cap?: number }) {
     </span>
   );
 }
+
+/** Download button for a table: builds the CSV when clicked, so it reflects the current filters. */
+export function CsvButton(props: { name: string; build: () => string }) {
+  function save() {
+    const blob = new Blob([props.build()], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `${props.name}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  return <button className="ghost csv" onClick={save} title="Download this table as CSV"><Icon.Download /> CSV</button>;
+}

@@ -3,6 +3,8 @@ import type { Matrix, Cell } from '../../shared/matrix.ts';
 import { api } from './api.ts';
 import { ago, pct, usd } from './format.ts';
 import { venueName } from './venue-name.ts';
+import { CsvButton } from './ui.tsx';
+import { toCsv } from '../../shared/csv.ts';
 
 /**
  * Diverging fill (dataviz skill): blue pole when shorts are paid, red when they pay, neutral gray at zero.
@@ -48,6 +50,9 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
       </div>
       <div className="toolbar">
         <label className="check"><input type="checkbox" checked={onlyKnown} onChange={(e) => setOnlyKnown(e.target.checked)} /> Only venues with a confirmed funding interval</label>
+        <CsvButton name="carry-desk-funding-map" build={() => toCsv(
+          ['asset', 'kind', 'venue', 'symbol', 'apr', 'funding_rate_pct', 'interval_hours', 'interval_source', 'open_interest_usd', 'taker_fee', 'solana', 'ranked', 'flags'],
+          m.rows.flatMap((r) => venues.flatMap((v) => { const c = r.cells[v.exchangeId]; return c ? [[r.symbol, r.kind, c.market, c.symbol, c.apr, c.fundingRatePct, c.intervalHours, c.intervalSource, c.openInterestUsd, c.takerFee, c.solana, c.rankable, c.flags.join('; ')]] : []; })))} />
         <span className="legend" aria-label="Color scale from minus 40 to plus 40 percent APR">
           <span>Shorts pay</span><span className="ramp-wrap"><span className="ramp" /><span className="ramp-ticks"><span>−40%</span><span>0</span><span>+40%</span></span></span><span>Shorts paid</span>
         </span>
