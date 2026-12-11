@@ -23,10 +23,12 @@ export const Icon = {
   Alert: () => <Svg size={12}><path d="M10 6v5M10 14.2v.1" /><circle cx="10" cy="10" r="7.5" /></Svg>,
   Close: () => <Svg><path d="m5 5 10 10M15 5 5 15" /></Svg>,
   Download: () => <Svg size={14}><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 17h12" /></Svg>,
+  Search: () => <Svg size={16}><circle cx="9" cy="9" r="5.5" /><path d="m13.2 13.2 3.8 3.8" /></Svg>,
+  Chevron: () => <Svg size={14}><path d="m8 5 5 5-5 5" /></Svg>,
 };
 
 type Theme = 'light' | 'dark' | 'system';
-const stored = (): Theme => (localStorage.getItem('theme') as Theme) || 'system';
+const stored = (): Theme => (localStorage.getItem('theme') as Theme) || 'dark';
 const effective = (t: Theme) => (t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t);
 
 /** Flips between light and dark; the first visit follows the OS. */

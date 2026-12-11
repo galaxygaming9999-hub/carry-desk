@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { AssetRow } from '../../shared/types.ts';
 import { api } from './api.ts';
-import { ago, pct, price, signedPct, tone, usd } from './format.ts';
+import { ago, price, signedPct, usd } from './format.ts';
 import { AssetPanel } from './AssetPanel.tsx';
 import { WalletBar, type Wallet } from './Wallet.tsx';
 import { CallLog } from './CallLog.tsx';
@@ -9,7 +9,10 @@ import { Highlights } from './Highlights.tsx';
 import { FundingMap } from './FundingMap.tsx';
 import { Spreads } from './Spreads.tsx';
 import { Method } from './Method.tsx';
-import { CsvButton, FundingBar, Icon, Schedule, SkeletonRows, ThemeToggle, useNow } from './ui.tsx';
+import { CsvButton, FundingBar, Icon, Schedule, SkeletonRows, ThemeToggle } from './ui.tsx';
+import { UnitProvider, UnitToggle, fmtFunding, useUnit } from './units.tsx';
+import { Departures } from './Departures.tsx';
+import { AssetLogo } from './AssetLogo.tsx';
 import { venueName } from './venue-name.ts';
 import { toCsv } from '../../shared/csv.ts';
 
@@ -29,6 +32,10 @@ type Filter = 'all' | 'crypto' | 'tradfi';
 type SortKey = 'best' | 'oiw' | 'premium' | 'oi';
 
 export function App() {
+  return <UnitProvider><Desk /></UnitProvider>;
+}
+
+function Desk() {
   const [rows, setRows] = useState<AssetRow[]>([]);
   const [at, setAt] = useState(0);
   const [error, setError] = useState('');
@@ -36,6 +43,7 @@ export function App() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortKey>('best');
   const [solanaOnly, setSolanaOnly] = useState(false);
+  const [q, setQ] = useState('');
   const [open, setOpen] = useState<{ key: string; sizeUsd?: number; mint?: string; venueKey?: string }>();
   const [page, setPage] = useState<Page>(pageFromHash);
 
@@ -61,7 +69,9 @@ export function App() {
   }, []);
 
   const shown = useMemo(() => {
-    const f = rows.filter((r) => filter === 'all' || (filter === 'crypto' ? r.kind === 'crypto' : r.kind !== 'crypto'));
+    const needle = q.trim().toLowerCase();
+    const f = rows.filter((r) => filter === 'all' || (filter === 'crypto' ? r.kind === 'crypto' : r.kind !== 'crypto'))
+      .filter((r) => !needle || r.symbol.toLowerCase().includes(needle) || r.name.toLowerCase().includes(needle) || r.spot.some((t) => t.symbol.toLowerCase().includes(needle)));
     const best = (r: AssetRow) => (solanaOnly ? r.bestSolana?.apr : r.best?.apr) ?? -Infinity;
     const key: Record<SortKey, (r: AssetRow) => number> = {
       best,
@@ -70,8 +80,9 @@ export function App() {
       oi: (r) => r.totalOiUsd,
     };
     return [...f].sort((a, b) => key[sort](b) - key[sort](a));
-  }, [rows, filter, sort, solanaOnly]);
+  }, [rows, filter, sort, solanaOnly, q]);
 
+  const { unit } = useUnit();
   const openRow = rows.find((r) => r.key === open?.key);
 
   return (
@@ -104,24 +115,30 @@ export function App() {
 
       {page === 'desk' && (<>
 
-      <section className="deskhead">
-        <div>
-          <p className="trade">
-            <span><span className="leg-dir long">Long</span> the token on Solana</span>
-            <span className="op" aria-hidden>+</span>
-            <span><span className="leg-dir short">Short</span> the same asset's perp</span>
-            <span className="op" aria-hidden>=</span>
-            <span className="out">funding, without the price risk</span>
-          </p>
-          <p className="lede">When funding is positive, longs pay shorts at every interval. The board shows who pays most, how often,
-            and what is left after Solana swap costs and perp fees, for crypto and tokenized stocks.</p>
+      <section className="hero">
+        <div className="hero-copy">
+          <h2 className="trade">
+            <span className="trade-line"><span className="leg-dir long">Long</span> the token on Solana.</span>
+            <span className="trade-line"><span className="leg-dir short">Short</span> the same asset's perp.</span>
+            <span className="trade-line out">Collect the funding.</span>
+          </h2>
+          <p className="lede">Price moves cancel between the two legs; what is left is the funding longs pay shorts at every interval.
+            Carry Desk finds who pays most and how often, then checks what survives Solana swap costs and perp fees, for crypto and tokenized stocks.</p>
+          {rows.length > 0 && <p className="coverage">
+            <strong>{rows.length}</strong> assets · <strong>{rows.reduce((s, r) => s + r.perpCount, 0)}</strong> perp markets ·{' '}
+            <strong>{rows.reduce((s, r) => s + r.spot.length, 0)}</strong> Solana tokens · <span className="live">{at ? `updated ${ago(at)}` : 'loading'}</span>
+          </p>}
+          {rows.length > 0 && <Highlights rows={rows} onOpen={(key) => setOpen({ key })} />}
         </div>
-        <UtcClock />
+        {rows.length > 0 ? <Departures rows={rows} solanaOnly={solanaOnly} onOpen={(key) => setOpen({ key })} />
+          : <div className="board-panel board-loading" aria-hidden><span className="skel" style={{ width: '100%', height: 300 }} /></div>}
       </section>
 
-      {rows.length > 0 && <Highlights rows={rows} onOpen={(key) => setOpen({ key })} />}
-
-      <div className="toolbar">
+      <div className="toolbar" id="board">
+        <label className="search">
+          <Icon.Search />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search asset or token" aria-label="Search assets" spellCheck={false} />
+        </label>
         <div className="seg" role="tablist" aria-label="Asset type">
           {(['all', 'crypto', 'tradfi'] as Filter[]).map((f) => (
             <button key={f} role="tab" aria-selected={filter === f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
@@ -146,7 +163,8 @@ export function App() {
           ['symbol', 'name', 'kind', 'best_venue', 'best_apr', 'best_solana_venue', 'best_solana_apr', 'oi_weighted_apr', 'median_apr', 'total_oi_usd', 'solana_token', 'solana_price_per_unit', 'premium', 'pool', 'dex'],
           shown.map((r) => [r.symbol, r.name, r.kind, r.best?.market, r.best?.apr, r.bestSolana?.market, r.bestSolana?.apr, r.oiWeightedApr, r.medianApr, r.totalOiUsd,
             r.spot[0]?.symbol, r.spot[0] ? (r.spot[0].pricePerUnit ?? r.spot[0].pool.priceUsd) : undefined, r.spot[0]?.premium, r.spot[0]?.pool.address, r.spot[0]?.pool.dex]))} />
-        <span className="muted small grow-right live">{at ? `Updated ${ago(at)}` : 'Loading'}</span>
+        <span className="grow-right" />
+        <UnitToggle />
       </div>
 
       {error && <div className="banner bad">Could not load market data: {error}</div>}
@@ -164,13 +182,15 @@ export function App() {
                 <th className="hide-sm">Underlying market</th>
                 <th className="r">Solana spot</th>
                 <th className="r" title="Solana price over the median perp index price">Premium</th>
-                <th className="r hide-sm" title="Open-interest-weighted funding APR across liquid venues with a known funding interval">Market funding</th>
+                <th className="r hide-sm" title="Open-interest-weighted funding across liquid venues with a known funding interval">Market funding</th>
                 <th className="r">{solanaOnly ? 'Best on Solana' : 'Best venue'}</th>
                 <th className="hide-sm" title="Funding payments of the best venue over the next 24 hours, UTC-aligned">Pays</th>
-                <th className="r hide-sm">Perps</th>
+                <th className="r hide-sm hide-md">Perps</th>
+                <th className="go" aria-label="Open"></th>
               </tr>
             </thead>
             <tbody>
+              {!shown.length && <tr className="empty-row"><td colSpan={9}>No asset matches “{q}”. <button className="linkish" onClick={() => { setQ(''); setFilter('all'); }}>Clear the search</button></td></tr>}
               {shown.map((r) => {
                 const leg = r.spot[0];
                 const best = solanaOnly ? r.bestSolana : r.best;
@@ -179,9 +199,11 @@ export function App() {
                     onKeyDown={(e) => e.key === 'Enter' && setOpen({ key: r.key })}>
                     <td>
                       <div className="asset">
-                        <span className="sym">{r.symbol}</span>
-                        <span className="muted hide-sm">{r.name}</span>
-                        <span className={`chip k-${r.kind}`}>{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span>
+                        <AssetLogo row={r} size={28} />
+                        <span className="asset-text">
+                          <span className="asset-top"><span className="sym">{r.symbol}</span><span className={`chip k-${r.kind}`}>{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span></span>
+                          <span className="cell-sub">{r.name}</span>
+                        </span>
                       </div>
                     </td>
                     <td className="hide-sm small"><span className={`dot s-${r.market.session}`} />{r.market.label}</td>
@@ -190,13 +212,14 @@ export function App() {
                         <span className="cell-sub">{leg.symbol} · {usd(leg.pool.reserveUsd, { compact: true })} pool</span></>) : '–'}
                     </td>
                     <td className={`r ${Math.abs(leg?.premium ?? 0) > 0.005 ? 'warn' : ''}`}>{leg ? signedPct(leg.premium) : '–'}</td>
-                    <td className={`r hide-sm ${r.oiWeightedApr < 0 ? 'neg' : ''}`}>{pct(r.oiWeightedApr, 1)}</td>
+                    <td className={`r hide-sm ${r.oiWeightedApr < 0 ? 'neg' : ''}`}>{fmtFunding(r.oiWeightedApr, unit)}</td>
                     <td className="r">
-                      {best ? (<><div className="apr-cell"><FundingBar apr={best.apr} /><span className={`apr-val ${best.apr < 0 ? 'neg' : ''}`}>{pct(best.apr, 1)}</span></div>
+                      {best ? (<><div className="apr-cell"><FundingBar apr={best.apr} /><span className={`apr-val ${best.apr < 0 ? 'neg' : ''}`}>{fmtFunding(best.apr, unit)}</span></div>
                         <div className="cell-sub">{venueName(best.market)}{best.solana && !solanaOnly && <span className="chip sol">Solana</span>}</div></>) : <span className="muted">No liquid perp</span>}
                     </td>
                     <td className="hide-sm">{best ? <Schedule hours={best.intervalHours} compact /> : null}</td>
-                    <td className="r hide-sm"><span title="liquid with known interval / total">{r.rankableCount}</span><span className="muted"> / {r.perpCount}</span></td>
+                    <td className="r hide-sm hide-md"><span title="liquid with known interval / total">{r.rankableCount}</span><span className="muted"> / {r.perpCount}</span></td>
+                    <td className="go" aria-hidden><span>Plan<Icon.Chevron /></span></td>
                   </tr>
                 );
               })}
@@ -225,17 +248,6 @@ export function App() {
         {showCalls && <CallLog />}
       </footer>
       </main>
-    </div>
-  );
-}
-
-/** Station clock: the board runs on UTC, the time funding settles on. */
-function UtcClock() {
-  const now = useNow();
-  return (
-    <div className="clock" aria-label="Current time in UTC">
-      <strong>{new Date(now).toISOString().slice(11, 16)}</strong>
-      <span>UTC · {new Date(now).toUTCString().slice(0, 11)}</span>
     </div>
   );
 }

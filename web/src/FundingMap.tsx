@@ -5,6 +5,7 @@ import { ago, pct, usd } from './format.ts';
 import { venueName } from './venue-name.ts';
 import { CsvButton } from './ui.tsx';
 import { toCsv } from '../../shared/csv.ts';
+import { UnitToggle, fmtFunding, useUnit } from './units.tsx';
 
 /**
  * Diverging fill (dataviz skill): blue pole when shorts are paid, red when they pay, neutral gray at zero.
@@ -22,6 +23,7 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
   const [m, setM] = useState<Matrix & { at: number }>();
   const [err, setErr] = useState('');
   const [onlyKnown, setOnlyKnown] = useState(false);
+  const { unit } = useUnit();
 
   useEffect(() => {
     api.matrix().then(setM).catch((e) => setErr(e.message));
@@ -56,6 +58,7 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
         <span className="legend" aria-label="Color scale from minus 40 to plus 40 percent APR">
           <span>Shorts pay</span><span className="ramp-wrap"><span className="ramp" /><span className="ramp-ticks"><span>−40%</span><span>0</span><span>+40%</span></span></span><span>Shorts paid</span>
         </span>
+        <UnitToggle />
         <span className="muted small"><i>Italic with *</i>: funding interval not confirmed, so the APR may be off and the market is never ranked.</span>
       </div>
       <div className="tablewrap map">
@@ -82,7 +85,7 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
                   return (
                     <td key={v.exchangeId} className={`r heatcell ${c.rankable ? '' : 'unranked'} ${weight(c.apr) > 0.55 ? 'strong' : ''}`} style={cellStyle(c.apr)} title={title(c)}
                       onClick={() => props.onOpen(r.key, `${c.exchangeId}:${c.symbol}`)}>
-                      {pct(c.apr, 1)}
+                      {fmtFunding(c.apr, unit)}
                     </td>
                   );
                 })}
