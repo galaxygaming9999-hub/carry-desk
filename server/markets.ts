@@ -42,6 +42,7 @@ function perpRow(t: DerivTicker, nowS: number): PerpRow | undefined {
   // Binance coin-margined (inverse) perps: PnL is in the coin, so a 1:1 hedge with spot does not hold.
   if (t.exchange_id === 'binance_futures' && /USD_PERP$/.test(t.symbol)) flags.push('coin-margined');
   if (source === 'assumed') flags.push('interval assumed');
+  if (venue(t.exchange_id).rateMismatch) flags.push('rate unconfirmed');
   return {
     exchangeId: t.exchange_id, market: t.market, symbol: t.symbol,
     price, index: idx, basis: b,
