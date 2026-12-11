@@ -10,6 +10,7 @@ import { realizedDailyVol } from '../shared/carry.ts';
 import { statusFor } from '../shared/market-hours.ts';
 import { fundingHistory } from './funding-history.ts';
 import { buildMatrix } from '../shared/matrix.ts';
+import { perpCandles } from './perp-candles.ts';
 import type { AssetDetail, WalletHolding } from '../shared/types.ts';
 
 const app = express();
@@ -96,6 +97,34 @@ app.get('/api/funding-history', wrap(async (req) => {
   const symbol = String(req.query.symbol ?? '');
   if (!/^[\w.:-]{1,40}$/.test(exchange) || !/^[\w.:/\[\]-]{1,40}$/.test(symbol)) throw new Error('bad exchange or symbol');
   return (await fundingHistory(exchange, symbol)) ?? { points: [], source: null, intervalHours: null };
+}));
+
+// Inputs for the 7-day replay of the carry trade on one perp. The client runs shared/backtest.ts with
+// its own size and costs, so the same tested function produces the numbers on screen.
+app.get('/api/backtest-data', wrap(async (req) => {
+  const s = await snapshot();
+  const row = s.rows.find((r) => r.key === String(req.query.key));
+  if (!row) throw new Error('unknown asset');
+  const perps = s.perps.get(row.key) ?? [];
+  const perp = perps.find((p) => p.exchangeId === String(req.query.exchange) && p.symbol === String(req.query.symbol));
+  if (!perp) throw new Error('unknown perp');
+  const leg = row.spot.find((l) => l.mint === String(req.query.mint ?? '')) ?? row.spot[0];
+  if (!leg) throw new Error('no Solana spot leg for this asset');
+  const [ohlcv, candles, fh] = await Promise.all([
+    poolOhlcv(leg.pool.address, 'hour', 1, 168, leg.mint),
+    perpCandles(perp, perps),
+    fundingHistory(perp.exchangeId, perp.symbol).catch(() => null),
+  ]);
+  const m = leg.multiplier ?? 1;
+  // Per share, so the spot leg compares with the perp. Holding a fixed number of tokens through a
+  // multiplier step is the dividend the token pays, which the replay then counts.
+  const spot = [...ohlcv.data.attributes.ohlcv_list].sort((a, b) => a[0] - b[0]).map((c) => ({ t: c[0] * 1000, v: c[4] / m }));
+  const funding = fh ? fh.points.map((p) => ({ t: p.t, v: (p.apr * fh.intervalHours) / 8760 })) : [];
+  return {
+    spot, spotSource: `${leg.pool.name} on ${leg.pool.dex} (CoinGecko onchain OHLCV)${m !== 1 ? `, per share at multiplier ${m.toFixed(4)}` : ''}`,
+    perp: candles?.points ?? [], perpSource: candles?.source ?? null, perpProxy: candles?.proxy ?? false,
+    funding, fundingSource: fh?.source ?? null,
+  };
 }));
 
 app.get('/api/matrix', wrap(async () => {

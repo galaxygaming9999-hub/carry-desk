@@ -5,6 +5,7 @@ import { api } from './api.ts';
 import { bps, pct, price, signedPct, tone, usd } from './format.ts';
 import { Sparkline } from './Sparkline.tsx';
 import { Icon } from './ui.tsx';
+import { Replay } from './Replay.tsx';
 
 const perpKey = (p: PerpRow) => `${p.exchangeId}:${p.symbol}`;
 
@@ -252,6 +253,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
                   <strong className="warn"> Today's rate is far from the 7-day average ({pct(h7.mean, 1)}); try the average.</strong>
                 )}
               </p>
+              <Replay assetKey={row.key} perp={perp} mint={leg.mint} sizeUsd={size} spotRoundTrip={q && q.mint === leg.mint ? q.roundTrip : NaN} />
             </>
           ) : <p className="muted">Pick a venue above.</p>}
         </section>

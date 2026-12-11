@@ -371,3 +371,5 @@ body, .tablewrap, .panel section, .hl, .leg-tok, input, select { transition: bac
   .trade { font-size: 15px; }
   .fbar { display: none; }
 }
+
+.replay { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
