@@ -1,6 +1,7 @@
 import { cachedJson, setPacing } from './http.ts';
 import { buyCost, sellCost } from '../shared/carry.ts';
 import type { QuoteResult } from '../shared/types.ts';
+import { mintFacts, type MintFacts } from '../shared/token2022.ts';
 
 const RPC = process.env.SOLANA_RPC_URL?.trim() || 'https://api.mainnet-beta.solana.com';
 const JUP = process.env.JUPITER_API_URL?.trim() || 'https://lite-api.jup.ag/swap/v1';
@@ -85,4 +86,24 @@ export async function mintDecimals(mint: string): Promise<number> {
   const d = r.value?.data?.parsed?.info?.decimals;
   if (typeof d !== 'number') throw new Error('not a token mint');
   return d;
+}
+
+/**
+ * Multiplier and transfer fee of each mint, read from the chain (getMultipleAccounts, 100 per call).
+ * Cached 30 minutes: multipliers change around dividend dates, a few times a year per stock.
+ * A mint the RPC does not return gets no entry; callers treat that as "unknown", not as 1.
+ */
+export async function mintFactsMany(mints: string[]): Promise<Map<string, MintFacts>> {
+  const out = new Map<string, MintFacts>();
+  const uniq = [...new Set(mints)].filter(isAddress).sort();
+  const nowSec = Math.floor(Date.now() / 1000);
+  for (let i = 0; i < uniq.length; i += 100) {
+    const batch = uniq.slice(i, i + 100);
+    const r = await rpc<{ value: ({ owner: string; data: { parsed?: { info?: { extensions?: { extension: string; state: unknown }[] } } } } | null)[] }>(
+      'getMultipleAccounts', [batch, { encoding: 'jsonParsed' }], 30 * 60_000);
+    r.value.forEach((acc, k) => {
+      if (acc) out.set(batch[k], mintFacts(acc.data?.parsed?.info, acc.owner, nowSec));
+    });
+  }
+  return out;
 }

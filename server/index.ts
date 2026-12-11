@@ -85,7 +85,7 @@ app.get('/api/wallet/:address', wrap(async (req) => {
     .filter((b) => byMint.has(b.mint))
     .map((b) => {
       const m = byMint.get(b.mint)!;
-      return { mint: b.mint, amount: b.amount, assetKey: m.row.key, symbol: m.leg.symbol, valueUsd: b.amount * m.leg.pool.priceUsd };
+      return { mint: b.mint, amount: b.amount, assetKey: m.row.key, symbol: m.leg.symbol, valueUsd: b.amount * (m.leg.pricePerUnit ?? m.leg.pool.priceUsd) };
     })
     .sort((a, b) => (b.valueUsd ?? 0) - (a.valueUsd ?? 0));
   return { owner, holdings, otherTokens: balances.length - holdings.length };

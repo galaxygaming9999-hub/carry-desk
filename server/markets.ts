@@ -6,6 +6,8 @@ import { intervalFor, venue, refreshBinanceIntervals, type IntervalSource } from
 import { basis, fundingApr, median, premium } from '../shared/carry.ts';
 import { statusFor, type MarketStatus } from '../shared/market-hours.ts';
 import type { PerpRow, SpotPool, AssetRow, Snapshot } from '../shared/types.ts';
+import { mintFactsMany } from './solana.ts';
+import type { MintFacts } from '../shared/token2022.ts';
 
 export type { PerpRow, SpotPool, AssetRow, Snapshot };
 
@@ -73,7 +75,9 @@ function poolFor(mint: string, pools: OnchainPool[]): SpotPool | undefined {
   const deep = candidates.filter((p) => p.reserveUsd >= 100_000);
   const pool = deep.length ? deep : candidates;
   const major = pool.filter((p) => MAJOR_QUOTES.has(p.other));
-  const pick = (major.length ? major : pool).sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0];
+  // A pool with no trades in 24 hours shows a stale last price, not a market.
+  const traded = (major.length ? major : pool).filter((p) => p.volume24hUsd >= 1_000);
+  const pick = traded.sort((a, b) => b.volume24hUsd - a.volume24hUsd)[0];
   if (!pick) return undefined;
   const { other: _other, ...rest } = pick;
   return rest;
@@ -150,6 +154,10 @@ async function build() {
   }
 
   const rows: AssetRow[] = [];
+  // Token-2022 multipliers and transfer fees, read on-chain. If the RPC fails, premiums of
+  // multiplier tokens would be wrong, so those legs are marked unknown rather than assumed 1.
+  const facts: Map<string, MintFacts> = await mintFactsMany(assets.flatMap((a) => a.spotTokens.map((t) => t.mint))).catch(() => new Map());
+
   for (const a of assets) {
     const p = (perps.get(a.key) ?? []).sort((x, y) => y.openInterestUsd - x.openInterestUsd);
     const spot = a.spotTokens
@@ -196,7 +204,16 @@ async function build() {
       // A token whose price is far from the reference probably wraps a different unit
       // (e.g. a fraction of an ounce), so it cannot hedge the perp one-for-one. Drop it.
       spot: spot
-        .map((s) => ({ ...s.token, pool: s.pool, premium: premium(s.pool.priceUsd, referencePrice) }))
+        .map((s) => {
+          const f = facts.get(s.token.mint);
+          const m = f?.multiplier ?? 1;
+          const perUnit = s.pool.priceUsd / m;
+          return {
+            ...s.token, pool: s.pool, pricePerUnit: perUnit, multiplier: f?.multiplier,
+            pendingMultiplier: f?.pending, transferFeeBps: f?.transferFeeBps,
+            premium: premium(perUnit, referencePrice),
+          };
+        })
         .filter((s) => !(Math.abs(s.premium) > 0.2)),
       perpCount: p.length, rankableCount: good.length, totalOiUsd: totalOi,
       oiWeightedApr: wApr, medianApr: median(good.map((r) => r.apr)),

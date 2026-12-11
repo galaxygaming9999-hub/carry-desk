@@ -98,7 +98,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
       notionalUsd: size, holdDays: days,
       fundingRatePct: ratePct, fundingIntervalHours: perp.intervalHours,
       spotRoundTripCost: roundTrip, perpTakerFee: perp.takerFee,
-      entrySpread: leg.pool.priceUsd / perp.price - 1,
+      entrySpread: (leg.pricePerUnit ?? leg.pool.priceUsd) / perp.price - 1,
     });
   }, [perp, leg, q, size, days, ratePct]);
 
@@ -156,7 +156,10 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
                   <td><input type="radio" checked={s.mint === mint} onChange={() => setMint(s.mint)} aria-label={s.symbol} /> {s.symbol}</td>
                   <td className="muted hide-sm">{s.issuer ?? '–'}</td>
                   <td className="muted">{s.pool.name} · {s.pool.dex}</td>
-                  <td className="r">{price(s.pool.priceUsd)}</td>
+                  <td className="r">{price(s.pool.priceUsd)}{s.multiplier && Math.abs(s.multiplier - 1) > 1e-9 && (
+                    <span className="cell-sub" title={`Token-2022 multiplier read on-chain: one token stands for ${s.multiplier.toFixed(6)} shares after dividends. Premium uses the price per share.`}>
+                      {price(s.pricePerUnit)} per share, ×{s.multiplier.toFixed(4)}</span>)}
+                    {s.multiplier === undefined && <span className="cell-sub warn">multiplier unread</span>}</td>
                   <td className={`r ${Math.abs(s.premium) > 0.005 ? 'warn' : ''}`}>{signedPct(s.premium)}</td>
                   <td className="r">{usd(s.pool.reserveUsd, { compact: true })}</td>
                   <td className="r hide-sm">{usd(s.pool.volume24hUsd, { compact: true })}</td>
@@ -235,7 +238,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
                 <dd className="neg">{usd(-(result?.spotCostUsd ?? NaN))}</dd>
                 <dt>Perp fees (open and close at {bps(perp.takerFee)} taker)</dt>
                 <dd className="neg">{usd(-(result?.perpFeesUsd ?? NaN))}</dd>
-                <dt className="total">Net if the spot/perp gap stays at {signedPct(leg.pool.priceUsd / perp.price - 1, 3)}</dt>
+                <dt className="total">Net if the spot/perp gap stays at {signedPct((leg.pricePerUnit ?? leg.pool.priceUsd) / perp.price - 1, 3)}</dt>
                 <dd className={`total ${tone(result?.netIfGapStaysUsd ?? NaN)}`}>{usd(result?.netIfGapStaysUsd ?? NaN, { signed: true })}<span className="muted small"> · {pct(result?.netAprIfGapStays ?? NaN, 1)} APR</span></dd>
                 <dt>…if the gap closes by exit</dt>
                 <dd className={tone(result?.netIfGapClosesUsd ?? NaN)}>{usd(result?.netIfGapClosesUsd ?? NaN, { signed: true })}<span className="muted small"> · {pct(result?.netAprIfGapCloses ?? NaN, 1)} APR</span></dd>

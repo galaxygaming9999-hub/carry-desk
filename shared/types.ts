@@ -41,6 +41,13 @@ export interface SpotLeg {
   issuer?: string;
   coinId?: string;
   pool: SpotPool;
+  /** Pool price per share: pool price over the multiplier. Equals pool.priceUsd for plain tokens. */
+  pricePerUnit: number;
+  /** Shares one token stands for (Token-2022 ScaledUiAmount). Undefined when the chain could not be read. */
+  multiplier?: number;
+  pendingMultiplier?: { multiplier: number; at: number };
+  transferFeeBps?: number;
+  /** pricePerUnit over the reference price, minus 1 */
   premium: number;
 }
 
