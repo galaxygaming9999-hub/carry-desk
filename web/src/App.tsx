@@ -1,0 +1,168 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { AssetRow } from '../../shared/types.ts';
+import { api } from './api.ts';
+import { ago, pct, price, signedPct, tone, usd } from './format.ts';
+import { AssetPanel } from './AssetPanel.tsx';
+import { WalletBar, type Wallet } from './Wallet.tsx';
+import { CallLog } from './CallLog.tsx';
+import { Highlights } from './Highlights.tsx';
+
+type Filter = 'all' | 'crypto' | 'tradfi';
+type SortKey = 'best' | 'oiw' | 'premium' | 'oi';
+
+export function App() {
+  const [rows, setRows] = useState<AssetRow[]>([]);
+  const [at, setAt] = useState(0);
+  const [error, setError] = useState('');
+  const [meta, setMeta] = useState<{ dataSource: string; plan: string }>();
+  const [filter, setFilter] = useState<Filter>('all');
+  const [sort, setSort] = useState<SortKey>('best');
+  const [solanaOnly, setSolanaOnly] = useState(false);
+  const [open, setOpen] = useState<{ key: string; sizeUsd?: number; mint?: string }>();
+  const [wallet, setWallet] = useState<Wallet>();
+  const [showCalls, setShowCalls] = useState(false);
+
+  useEffect(() => {
+    api.meta().then(setMeta).catch(() => {});
+    let alive = true;
+    const load = () =>
+      api.assets()
+        .then((d) => { if (alive) { setRows(d.rows); setAt(d.at); setError(''); } })
+        .catch((e) => alive && setError(e.message));
+    load();
+    const id = setInterval(load, 60_000);
+    return () => { alive = false; clearInterval(id); };
+  }, []);
+
+  const shown = useMemo(() => {
+    const f = rows.filter((r) => filter === 'all' || (filter === 'crypto' ? r.kind === 'crypto' : r.kind !== 'crypto'));
+    const best = (r: AssetRow) => (solanaOnly ? r.bestSolana?.apr : r.best?.apr) ?? -Infinity;
+    const key: Record<SortKey, (r: AssetRow) => number> = {
+      best,
+      oiw: (r) => (Number.isFinite(r.oiWeightedApr) ? r.oiWeightedApr : -Infinity),
+      premium: (r) => Math.abs(r.spot[0]?.premium ?? 0),
+      oi: (r) => r.totalOiUsd,
+    };
+    return [...f].sort((a, b) => key[sort](b) - key[sort](a));
+  }, [rows, filter, sort, solanaOnly]);
+
+  const openRow = rows.find((r) => r.key === open?.key);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div className="brand">
+          <span className="logo" aria-hidden>≡</span>
+          <div>
+            <h1>Carry Desk</h1>
+            <p className="sub">Funding and basis for crypto and tokenized stocks, with the spot leg on Solana</p>
+          </div>
+        </div>
+        <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
+      </header>
+
+      <section className="explainer">
+        <p>
+          <strong>The trade:</strong> buy the token on Solana and short the same asset's perpetual future. Price moves cancel out;
+          you collect funding when it is positive. The desk shows what that pays after Solana swap costs and perp fees,
+          and what can go wrong.
+        </p>
+      </section>
+
+      {rows.length > 0 && <Highlights rows={rows} onOpen={(key) => setOpen({ key })} />}
+
+      <div className="toolbar">
+        <div className="seg" role="tablist" aria-label="Asset type">
+          {(['all', 'crypto', 'tradfi'] as Filter[]).map((f) => (
+            <button key={f} role="tab" aria-selected={filter === f} className={filter === f ? 'on' : ''} onClick={() => setFilter(f)}>
+              {f === 'all' ? 'All' : f === 'crypto' ? 'Crypto' : 'Stocks, ETFs & gold'}
+            </button>
+          ))}
+        </div>
+        <label className="check">
+          <input type="checkbox" checked={solanaOnly} onChange={(e) => setSolanaOnly(e.target.checked)} />
+          Both legs on Solana
+        </label>
+        <label className="sortby">
+          Sort
+          <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
+            <option value="best">Best funding APR</option>
+            <option value="oiw">Market-wide funding</option>
+            <option value="premium">Largest premium</option>
+            <option value="oi">Open interest</option>
+          </select>
+        </label>
+        <span className="muted small grow-right">{at ? `Updated ${ago(at)}` : 'Loading…'}</span>
+      </div>
+
+      {error && <div className="banner bad">Could not load market data: {error}</div>}
+      {!rows.length && !error && <div className="loading">Loading perps and Solana pools from CoinGecko… the first load can take a minute without an API key.</div>}
+
+      {rows.length > 0 && (
+        <div className="tablewrap">
+          <table className="grid">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th className="hide-sm">Underlying market</th>
+                <th className="r">Solana spot</th>
+                <th className="r" title="Solana price over the median perp index price">Premium</th>
+                <th className="r hide-sm" title="Open-interest-weighted funding APR across liquid venues with a known funding interval">Market funding</th>
+                <th className="r">{solanaOnly ? 'Best on Solana' : 'Best venue'}</th>
+                <th className="r hide-sm">Perps</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((r) => {
+                const leg = r.spot[0];
+                const best = solanaOnly ? r.bestSolana : r.best;
+                return (
+                  <tr key={r.key} onClick={() => setOpen({ key: r.key })} className={open?.key === r.key ? 'sel' : ''} tabIndex={0}
+                    onKeyDown={(e) => e.key === 'Enter' && setOpen({ key: r.key })}>
+                    <td>
+                      <div className="asset">
+                        <span className="sym">{r.symbol}</span>
+                        <span className="muted hide-sm">{r.name}</span>
+                        <span className={`chip k-${r.kind}`}>{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span>
+                      </div>
+                    </td>
+                    <td className="hide-sm"><span className={`dot s-${r.market.session}`} />{r.market.label}</td>
+                    <td className="r">
+                      {leg ? (<><div>{price(leg.pool.priceUsd)} <span className="muted small">{leg.symbol}</span></div>
+                        <div className="muted small">{usd(leg.pool.reserveUsd, { compact: true })} pool</div></>) : '–'}
+                    </td>
+                    <td className={`r ${Math.abs(leg?.premium ?? 0) > 0.005 ? 'warn' : ''}`}>{leg ? signedPct(leg.premium) : '–'}</td>
+                    <td className={`r hide-sm ${tone(r.oiWeightedApr)}`}>{pct(r.oiWeightedApr, 1)}</td>
+                    <td className="r">
+                      {best ? (<><div className={tone(best.apr)}>{pct(best.apr, 1)}</div>
+                        <div className="muted small">{best.market}{best.solana && !solanaOnly ? ' · Solana' : ''}</div></>) : <span className="muted">none liquid</span>}
+                    </td>
+                    <td className="r hide-sm"><span title="liquid with known interval / total">{r.rankableCount}</span><span className="muted"> / {r.perpCount}</span></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {openRow && (
+        <AssetPanel key={open!.key + (open!.sizeUsd ?? '')} row={openRow} initialSizeUsd={open!.sizeUsd} initialMint={open!.mint}
+          onClose={() => setOpen(undefined)} />
+      )}
+
+      <footer className="foot">
+        <p>
+          <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko</a>
+          {meta ? ` · ${meta.dataSource}` : ''} · Swap quotes by Jupiter · Wallet data from Solana RPC ·{' '}
+          <button className="linkish" onClick={() => setShowCalls((s) => !s)}>{showCalls ? 'Hide' : 'Show'} API calls</button>
+        </p>
+        <p className="muted small">
+          Research tool, not investment advice. Funding changes every interval; past and current rates do not promise future ones.
+          Rates from venues whose funding interval this app has not confirmed are shown but never ranked.
+        </p>
+        {showCalls && <CallLog />}
+      </footer>
+    </div>
+  );
+}

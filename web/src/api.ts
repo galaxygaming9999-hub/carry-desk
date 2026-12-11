@@ -1,0 +1,22 @@
+import type { AssetRow, AssetDetail, QuoteResult, WalletHolding } from '../../shared/types.ts';
+
+async function get<T>(path: string): Promise<T> {
+  const r = await fetch(path);
+  const body = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+  if (!r.ok || body?.error) throw new Error(body?.error ?? `HTTP ${r.status}`);
+  return body as T;
+}
+
+export interface CallLogEntry { at: number; source: string; path: string; status: number | 'error'; ms: number }
+
+export const api = {
+  meta: () => get<{ plan: string; dataSource: string }>('/api/meta'),
+  assets: () => get<{ at: number; rows: AssetRow[] }>('/api/assets'),
+  asset: (key: string) => get<AssetDetail>(`/api/assets/${encodeURIComponent(key)}`),
+  quote: (mint: string, usd: number) => get<QuoteResult>(`/api/quote?mint=${mint}&usd=${Math.round(usd)}`),
+  wallet: (address: string) => get<{ owner: string; holdings: WalletHolding[]; otherTokens: number }>(`/api/wallet/${address}`),
+  calls: () => get<CallLogEntry[]>('/api/calls'),
+  fundingHistory: (exchange: string, symbol: string) =>
+    get<{ points: { t: number; apr: number }[]; source: string | null }>(
+      `/api/funding-history?exchange=${encodeURIComponent(exchange)}&symbol=${encodeURIComponent(symbol)}`),
+};
