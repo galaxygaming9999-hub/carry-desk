@@ -81,6 +81,49 @@ export function FundingBar(props: { apr: number; cap?: number }) {
   );
 }
 
+/** One shared clock so every schedule strip on screen ticks together, twice a minute. */
+let clockNow = Date.now();
+const clockSubs = new Set<(t: number) => void>();
+setInterval(() => { clockNow = Date.now(); clockSubs.forEach((f) => f(clockNow)); }, 30_000);
+export function useNow() {
+  const [t, setT] = useState(clockNow);
+  useEffect(() => { clockSubs.add(setT); return () => { clockSubs.delete(setT); }; }, []);
+  return t;
+}
+
+/** Next funding payment, assuming the venue settles on UTC-aligned interval boundaries (00:00, 08:00, 16:00 for 8h). */
+export const nextPayment = (intervalHours: number, now: number) => {
+  const p = intervalHours * 3_600_000;
+  return Math.ceil((now + 1) / p) * p;
+};
+const until = (ms: number) => {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`;
+};
+
+/**
+ * The desk's timetable strip: one tick for every funding payment in the next 24 hours, with "now" at the left edge.
+ * An hourly venue draws 24 ticks, an 8-hour venue draws 3, so the interval is visible before it is read.
+ */
+export function Schedule(props: { hours?: number; compact?: boolean }) {
+  const now = useNow();
+  const h = props.hours;
+  if (!h || !Number.isFinite(h) || h <= 0) return <span className="muted small">interval unknown</span>;
+  const first = nextPayment(h, now);
+  const ticks: number[] = [];
+  for (let t = first; t <= now + 86_400_000 && ticks.length < 48; t += h * 3_600_000) ticks.push((t - now) / 86_400_000);
+  const label = `every ${h}h`;
+  return (
+    <span className={`sched${props.compact ? ' compact' : ''}`} title={`Pays ${label}. Next payment at ${new Date(first).toISOString().slice(11, 16)} UTC, assuming UTC-aligned settlements.`}>
+      <span className="sched-track" aria-hidden>
+        <span className="sched-now" />
+        {ticks.map((x, i) => <span key={i} className={`sched-tick${i === 0 ? ' next' : ''}`} style={{ left: `${x * 100}%` }} />)}
+      </span>
+      <span className="sched-label"><span className="sched-every">{label}</span><span className="sched-next">next in {until(first - now)}</span></span>
+    </span>
+  );
+}
+
 /** Download button for a table: builds the CSV when clicked, so it reflects the current filters. */
 export function CsvButton(props: { name: string; build: () => string }) {
   function save() {

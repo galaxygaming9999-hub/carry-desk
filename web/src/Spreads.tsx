@@ -45,7 +45,7 @@ export function Spreads(props: { onOpen: (key: string, venueKey?: string) => voi
           ['symbol', 'kind', 'short_venue', 'short_symbol', 'short_apr', 'long_venue', 'long_symbol', 'long_apr', 'spread_apr', 'fees_fraction', 'break_even_days', 'solana_leg'],
           list.map((s) => [s.symbol, s.kind, s.short.market, s.short.symbol, s.short.apr, s.long.market, s.long.symbol, s.long.apr, s.spreadApr, s.feesFraction, s.breakEvenDays, s.solanaLeg]))} />
       </div>
-      <div className="tablewrap">
+      <div className="tablewrap board">
         <table className="grid">
           <thead>
             <tr>
@@ -60,8 +60,8 @@ export function Spreads(props: { onOpen: (key: string, venueKey?: string) => voi
               return (
                 <tr key={s.key} onClick={() => props.onOpen(s.key, `${s.short.exchangeId}:${s.short.symbol}`)}>
                   <td><span className="sym">{s.symbol}</span> <span className={`chip k-${s.kind}`}>{s.kind === 'crypto' ? 'Crypto' : s.kind === 'etf' ? 'ETF' : s.kind === 'commodity' ? 'Gold' : 'Stock'}</span></td>
-                  <td>{venueName(s.short.market)}{s.short.solana && <span className="chip sol">SOL</span>} <span className="small">{pct(s.short.apr, 1)}</span></td>
-                  <td>{venueName(s.long.market)}{s.long.solana && <span className="chip sol">SOL</span>} <span className={`small ${s.long.apr < 0 ? 'neg' : 'muted'}`}>{pct(s.long.apr, 1)}</span></td>
+                  <td>{venueName(s.short.market)}{s.short.solana && <span className="chip sol">Solana</span>} <span className="small mono">{pct(s.short.apr, 1)}</span></td>
+                  <td>{venueName(s.long.market)}{s.long.solana && <span className="chip sol">Solana</span>} <span className={`small mono ${s.long.apr < 0 ? 'neg' : 'muted'}`}>{pct(s.long.apr, 1)}</span></td>
                   <td className="r"><strong>{pct(s.spreadApr, 1)}</strong></td>
                   <td className="r hide-sm">{bps(s.feesFraction)}</td>
                   <td className="r hide-sm">{s.breakEvenDays.toFixed(1)} d</td>

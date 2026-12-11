@@ -1,5 +1,6 @@
 import type { AssetRow } from '../../shared/types.ts';
 import { pct, signedPct } from './format.ts';
+import { venueName } from './venue-name.ts';
 
 interface Card { title: string; row: AssetRow; value: string; detail: string; tone?: string }
 
@@ -25,15 +26,18 @@ export function Highlights(props: { rows: AssetRow[]; onOpen: (key: string) => v
 
   if (!cards.length) return null;
   return (
-    <div className="highlights">
-      {cards.map((c) => (
-        <button key={c.title} className="hl" onClick={() => onOpen(c.row.key)}>
-          <span className="hl-title">{c.title}</span>
-          <span className="hl-main"><span className="hl-val">{c.value}</span><strong>{c.row.symbol}</strong></span>
-          <span className="muted small">{c.detail}</span>
-        </button>
-      ))}
-      <p className="muted small hl-note">Gross funding APR before swap costs and fees. Open an asset to see the net carry.</p>
-    </div>
+    <>
+      <div className="departures" aria-label="Top of the board">
+        {cards.map((c) => (
+          <button key={c.title} className="dep" onClick={() => onOpen(c.row.key)}>
+            <span className="dep-label">{c.title}</span>
+            <span className="dep-sym">{c.row.symbol}</span>
+            <span className={`dep-val ${c.tone === 'warn' ? 'warn' : ''}`}>{c.value}</span>
+            <span className="dep-venue">{venueName(c.detail)}</span>
+          </button>
+        ))}
+      </div>
+      <p className="muted small dep-note">Gross funding before swap costs and fees. Open an asset for the net carry.</p>
+    </>
   );
 }

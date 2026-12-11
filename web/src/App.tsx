@@ -9,7 +9,8 @@ import { Highlights } from './Highlights.tsx';
 import { FundingMap } from './FundingMap.tsx';
 import { Spreads } from './Spreads.tsx';
 import { Method } from './Method.tsx';
-import { CsvButton, FundingBar, Icon, SkeletonRows, ThemeToggle } from './ui.tsx';
+import { CsvButton, FundingBar, Icon, Schedule, SkeletonRows, ThemeToggle, useNow } from './ui.tsx';
+import { venueName } from './venue-name.ts';
 import { toCsv } from '../../shared/csv.ts';
 
 type Page = 'desk' | 'map' | 'spreads' | 'method';
@@ -75,42 +76,47 @@ export function App() {
 
   return (
     <div className="app">
-      <header className="top">
-        <div className="brand">
-          <span className="logo"><Icon.Logo /></span>
-          <div>
-            <h1>Carry Desk</h1>
-            <p className="sub">Funding carry for crypto and tokenized stocks, with the spot leg on Solana</p>
+      <header className="rail">
+        <div className="wrap rail-inner">
+          <a className="brand" href="#/" aria-label="Carry Desk, home">
+            <span className="logo"><Icon.Logo /></span>
+            <span>
+              <h1>Carry Desk</h1>
+              <span className="brand-sub">Funding carry, spot leg on Solana</span>
+            </span>
+          </a>
+          <nav className="tabs" aria-label="Pages">
+            {PAGES.map((p) => (
+              <a key={p.id} href={`#/${p.id === 'desk' ? '' : p.id}`} className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined}>{p.label}</a>
+            ))}
+          </nav>
+          <div className="rail-right">
+            <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
+            <ThemeToggle />
           </div>
-        </div>
-        <div className="top-right">
-          <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
-          <ThemeToggle />
         </div>
       </header>
 
-      <nav className="tabs" aria-label="Pages">
-        {PAGES.map((p) => (
-          <a key={p.id} href={`#/${p.id === 'desk' ? '' : p.id}`} className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined}>{p.label}</a>
-        ))}
-      </nav>
-
+      <main className="wrap">
       {page === 'map' && <FundingMap onOpen={openAsset} />}
       {page === 'spreads' && <Spreads onOpen={openAsset} />}
       {page === 'method' && <Method />}
 
       {page === 'desk' && (<>
 
-      <section className="intro">
-        <p className="trade">
-          <span className="leg-tok"><span className="leg-dir">Long</span> the token on Solana</span>
-          <span className="op" aria-hidden>+</span>
-          <span className="leg-tok"><span className="leg-dir">Short</span> the same asset's perp</span>
-          <span className="op" aria-hidden>=</span>
-          <span className="leg-tok out">price risk cancels, funding remains</span>
-        </p>
-        <p className="muted">When funding is positive, longs pay shorts every interval. The desk shows what that pays after Solana swap costs
-          and perp fees, for crypto and for tokenized stocks, and what can go wrong.</p>
+      <section className="deskhead">
+        <div>
+          <p className="trade">
+            <span><span className="leg-dir long">Long</span> the token on Solana</span>
+            <span className="op" aria-hidden>+</span>
+            <span><span className="leg-dir short">Short</span> the same asset's perp</span>
+            <span className="op" aria-hidden>=</span>
+            <span className="out">funding, without the price risk</span>
+          </p>
+          <p className="lede">When funding is positive, longs pay shorts at every interval. The board shows who pays most, how often,
+            and what is left after Solana swap costs and perp fees, for crypto and tokenized stocks.</p>
+        </div>
+        <UtcClock />
       </section>
 
       {rows.length > 0 && <Highlights rows={rows} onOpen={(key) => setOpen({ key })} />}
@@ -150,7 +156,7 @@ export function App() {
       </>)}
 
       {rows.length > 0 && (
-        <div className="tablewrap">
+        <div className="tablewrap board">
           <table className="grid">
             <thead>
               <tr>
@@ -160,6 +166,7 @@ export function App() {
                 <th className="r" title="Solana price over the median perp index price">Premium</th>
                 <th className="r hide-sm" title="Open-interest-weighted funding APR across liquid venues with a known funding interval">Market funding</th>
                 <th className="r">{solanaOnly ? 'Best on Solana' : 'Best venue'}</th>
+                <th className="hide-sm" title="Funding payments of the best venue over the next 24 hours, UTC-aligned">Pays</th>
                 <th className="r hide-sm">Perps</th>
               </tr>
             </thead>
@@ -177,17 +184,18 @@ export function App() {
                         <span className={`chip k-${r.kind}`}>{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span>
                       </div>
                     </td>
-                    <td className="hide-sm"><span className={`dot s-${r.market.session}`} />{r.market.label}</td>
+                    <td className="hide-sm small"><span className={`dot s-${r.market.session}`} />{r.market.label}</td>
                     <td className="r">
-                      {leg ? (<><div>{price(leg.pool.priceUsd)} <span className="muted small">{leg.symbol}</span></div>
-                        <div className="muted small">{usd(leg.pool.reserveUsd, { compact: true })} pool</div></>) : '–'}
+                      {leg ? (<><span className="cell-main">{price(leg.pool.priceUsd)}</span>
+                        <span className="cell-sub">{leg.symbol} · {usd(leg.pool.reserveUsd, { compact: true })} pool</span></>) : '–'}
                     </td>
                     <td className={`r ${Math.abs(leg?.premium ?? 0) > 0.005 ? 'warn' : ''}`}>{leg ? signedPct(leg.premium) : '–'}</td>
                     <td className={`r hide-sm ${r.oiWeightedApr < 0 ? 'neg' : ''}`}>{pct(r.oiWeightedApr, 1)}</td>
                     <td className="r">
-                      {best ? (<><div className="apr-cell"><FundingBar apr={best.apr} /><span className={best.apr < 0 ? 'neg' : ''}>{pct(best.apr, 1)}</span></div>
-                        <div className="muted small">{best.market}{best.solana && !solanaOnly && <span className="chip sol">Solana</span>}</div></>) : <span className="muted">No liquid perp</span>}
+                      {best ? (<><div className="apr-cell"><FundingBar apr={best.apr} /><span className={`apr-val ${best.apr < 0 ? 'neg' : ''}`}>{pct(best.apr, 1)}</span></div>
+                        <div className="cell-sub">{venueName(best.market)}{best.solana && !solanaOnly && <span className="chip sol">Solana</span>}</div></>) : <span className="muted">No liquid perp</span>}
                     </td>
+                    <td className="hide-sm">{best ? <Schedule hours={best.intervalHours} compact /> : null}</td>
                     <td className="r hide-sm"><span title="liquid with known interval / total">{r.rankableCount}</span><span className="muted"> / {r.perpCount}</span></td>
                   </tr>
                 );
@@ -216,6 +224,18 @@ export function App() {
         </p>
         {showCalls && <CallLog />}
       </footer>
+      </main>
+    </div>
+  );
+}
+
+/** Station clock: the board runs on UTC, the time funding settles on. */
+function UtcClock() {
+  const now = useNow();
+  return (
+    <div className="clock" aria-label="Current time in UTC">
+      <strong>{new Date(now).toISOString().slice(11, 16)}</strong>
+      <span>UTC · {new Date(now).toUTCString().slice(0, 11)}</span>
     </div>
   );
 }

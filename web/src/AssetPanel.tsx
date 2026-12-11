@@ -4,9 +4,10 @@ import { carry, shortLiquidationMove, touchProbability } from '../../shared/carr
 import { api } from './api.ts';
 import { bps, pct, price, signedPct, tone, usd } from './format.ts';
 import { Sparkline } from './Sparkline.tsx';
-import { Icon } from './ui.tsx';
+import { Icon, Schedule } from './ui.tsx';
 import { Replay } from './Replay.tsx';
 import { BuyLeg } from './BuyLeg.tsx';
+import { venueName } from './venue-name.ts';
 
 const perpKey = (p: PerpRow) => `${p.exchangeId}:${p.symbol}`;
 
@@ -128,13 +129,14 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
       <aside className="panel" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={`${row.symbol} carry`}>
         <header className="panel-head">
           <div>
-            <h2>{row.symbol} <span className="muted">{row.name}</span></h2>
-            <p className="muted small">
+            <h2><span className="sym">{row.symbol}</span> <span className="name">{row.name}</span></h2>
+            <p>
               Reference {price(row.referencePrice)} · {row.referenceSource} · <span className={`dot s-${row.market.session}`} />{row.market.label}
             </p>
           </div>
           <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon.Close /></button>
         </header>
+        <div className="panel-body">
 
         {closedWarning && (
           <div className="banner warnbox">
@@ -148,7 +150,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
         {err && <div className="banner bad">{err}</div>}
 
         <section>
-          <h3>1 · Spot leg on Solana</h3>
+          <h3 className="step"><span className="step-no" aria-hidden>1</span>Spot leg on Solana</h3>
           <div className="tablewrap">
           <table className="grid compact">
             <thead><tr><th>Token</th><th className="hide-sm">Issuer</th><th>Main pool</th><th className="r">Price</th><th className="r">Premium</th><th className="r">Pool size</th><th className="r hide-sm">24h volume</th></tr></thead>
@@ -180,7 +182,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
 
         <section>
           <div className="sec-head">
-            <h3>2 · Short leg: funding by venue</h3>
+            <h3 className="step"><span className="step-no" aria-hidden>2</span>Short leg: funding by venue</h3>
             <label className="check small"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} />
               Show all {perps.length} markets</label>
           </div>
@@ -188,14 +190,14 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
           {detail && (
             <div className="tablewrap tall">
               <table className="grid compact">
-                <thead><tr><th>Venue</th><th>Market</th><th className="r">Funding</th><th>Interval</th><th className="r">APR</th><th className="r" title="Perp price over its index">Basis</th><th className="r">Open interest</th><th>Notes</th></tr></thead>
+                <thead><tr><th>Venue</th><th>Market</th><th className="r">Funding</th><th>Pays (next 24h)</th><th className="r">APR</th><th className="r" title="Perp price over its index">Basis</th><th className="r">Open interest</th><th>Notes</th></tr></thead>
                 <tbody>
                   {listed.map((p) => (
                     <tr key={perpKey(p)} className={`${perpKey(p) === venueKey ? 'sel' : ''} ${p.rankable ? '' : 'dim'}`} onClick={() => setVenueKey(perpKey(p))}>
-                      <td>{p.market}{p.solana && <span className="chip sol">Solana</span>}</td>
+                      <td><strong>{venueName(p.market)}</strong>{p.solana && <span className="chip sol">Solana</span>}</td>
                       <td className="mono small">{p.symbol}</td>
-                      <td className="r mono">{p.fundingRatePct.toFixed(5)}%</td>
-                      <td><span className={`chip src-${p.intervalSource}`}>{p.intervalHours}h · {SOURCE_LABEL[p.intervalSource]}</span></td>
+                      <td className="r">{p.fundingRatePct.toFixed(5)}%</td>
+                      <td><div className="sched-cell"><Schedule hours={p.intervalHours} compact /><span className={`chip src-${p.intervalSource}`}>{SOURCE_LABEL[p.intervalSource]}</span></div></td>
                       <td className={`r ${tone(p.apr)}`}>{pct(p.apr, 1)}</td>
                       <td className="r">{signedPct(p.basis, 3)}</td>
                       <td className="r">{usd(p.openInterestUsd, { compact: true })}</td>
@@ -210,7 +212,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
         </section>
 
         <section className="calc">
-          <h3>3 · What the carry pays</h3>
+          <h3 className="step"><span className="step-no" aria-hidden>3</span>What the carry pays</h3>
           <div className="inputs">
             <label>Size (USD)<input type="number" min={10} step={100} value={size} onChange={(e) => setSize(Number(e.target.value))} /></label>
             <label>Hold (days)<input type="number" min={1} max={365} value={days} onChange={(e) => setDays(Math.max(1, Number(e.target.value)))} /></label>
@@ -261,7 +263,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
         </section>
 
         <section>
-          <h3>4 · Risk</h3>
+          <h3 className="step"><span className="step-no" aria-hidden>4</span>Risk</h3>
           <div className="risks">
             <div className="risk">
               <h4>Liquidation of the short</h4>
@@ -310,6 +312,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
           </div>
         </section>
         <p className="muted small attribution">Perps, prices, pools and candles: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko</a>. Swap quotes: Jupiter. Balances: Solana RPC.</p>
+        </div>
       </aside>
     </div>
   );

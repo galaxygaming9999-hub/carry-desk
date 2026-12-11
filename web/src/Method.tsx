@@ -32,6 +32,10 @@ export function Method() {
 
       <h3>Formulas</h3>
       <dl className="defs">
+        <dt>Payment schedule</dt>
+        <dd>The strip beside each venue draws one tick per funding payment in the next 24 hours, from the market's interval. The countdown
+          assumes payments fall on UTC-aligned boundaries (00:00, 08:00 and 16:00 UTC for 8-hour venues), which is how most venues settle;
+          a venue with an offset schedule pays at the same rhythm but at different times.</dd>
         <dt>Funding APR</dt>
         <dd><code>rate% ÷ 100 ÷ interval hours × 8,760</code>. Simple, not compounded, the way venues quote it.</dd>
         <dt>Basis</dt>

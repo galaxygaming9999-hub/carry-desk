@@ -51,7 +51,7 @@ export interface SpotLeg {
   premium: number;
 }
 
-export interface BestVenue { exchangeId: string; market: string; apr: number; solana: boolean }
+export interface BestVenue { exchangeId: string; market: string; apr: number; solana: boolean; /** Hours between funding payments (absent in snapshots saved before it was added). */ intervalHours?: number }
 
 export interface AssetRow {
   key: string;

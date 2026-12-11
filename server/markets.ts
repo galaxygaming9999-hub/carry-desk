@@ -218,8 +218,8 @@ async function build() {
         .filter((s) => !(Math.abs(s.premium) > 0.2)),
       perpCount: p.length, rankableCount: good.length, totalOiUsd: totalOi,
       oiWeightedApr: wApr, medianApr: median(good.map((r) => r.apr)),
-      best: best && { exchangeId: best.exchangeId, market: best.market, apr: best.apr, solana: best.solana },
-      bestSolana: bestSolana && { exchangeId: bestSolana.exchangeId, market: bestSolana.market, apr: bestSolana.apr, solana: true },
+      best: best && { exchangeId: best.exchangeId, market: best.market, apr: best.apr, solana: best.solana, intervalHours: best.intervalHours },
+      bestSolana: bestSolana && { exchangeId: bestSolana.exchangeId, market: bestSolana.market, apr: bestSolana.apr, solana: true, intervalHours: bestSolana.intervalHours },
     });
   }
 

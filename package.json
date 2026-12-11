@@ -16,6 +16,8 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
+    "@fontsource-variable/overpass": "^5.3.1",
+    "@fontsource-variable/overpass-mono": "^5.3.1",
     "@wallet-standard/app": "^1.1.1",
     "@wallet-standard/base": "^1.1.1",
     "express": "^4.22.3",
