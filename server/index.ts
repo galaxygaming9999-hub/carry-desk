@@ -167,3 +167,17 @@ async function tick() {
 }
 tick();
 setInterval(tick, 10 * 60_000);
+
+// Render's free plan sleeps a service after 15 minutes without inbound traffic. Calling our own
+// public URL every 10 minutes goes through Render's edge, counts as inbound traffic, and keeps it
+// awake. RENDER_EXTERNAL_URL is set by Render; locally it is unset and nothing runs.
+// (.github/workflows/keep-awake.yml also pings from outside, to wake it if it ever does sleep.)
+const publicUrl = process.env.KEEP_AWAKE_URL?.trim() || process.env.RENDER_EXTERNAL_URL?.trim();
+if (publicUrl) {
+  const ping = () =>
+    fetch(`${publicUrl.replace(/\/$/, '')}/api/meta`, { signal: AbortSignal.timeout(20_000) })
+      .then((r) => { if (!r.ok) console.warn(`keep-awake ping: HTTP ${r.status}`); })
+      .catch((e) => console.warn('keep-awake ping failed:', (e as Error).message));
+  setInterval(ping, 10 * 60_000);
+  console.log(`Keep-awake: pinging ${publicUrl} every 10 minutes`);
+}

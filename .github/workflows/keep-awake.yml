@@ -1,0 +1,20 @@
+# Backup for the server's own keep-awake ping: if the free Render service ever sleeps
+# (a restart, platform maintenance), this request from outside wakes it again.
+name: Keep the live site awake
+on:
+  schedule:
+    - cron: '*/10 * * * *'   # GitHub may run scheduled jobs a few minutes late
+  workflow_dispatch:
+permissions: {}
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping /api/meta
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 90 https://carry-desk-eu.onrender.com/api/meta) && [ "$code" = 200 ] && { echo "awake ($code)"; exit 0; }
+            echo "attempt $i: HTTP $code"; sleep 15
+          done
+          exit 1
