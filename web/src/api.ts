@@ -1,3 +1,4 @@
+import type { Matrix } from '../../shared/matrix.ts';
 import type { AssetRow, AssetDetail, QuoteResult, WalletHolding } from '../../shared/types.ts';
 
 async function get<T>(path: string): Promise<T> {
@@ -15,6 +16,7 @@ export const api = {
   asset: (key: string) => get<AssetDetail>(`/api/assets/${encodeURIComponent(key)}`),
   quote: (mint: string, usd: number) => get<QuoteResult>(`/api/quote?mint=${mint}&usd=${Math.round(usd)}`),
   wallet: (address: string) => get<{ owner: string; holdings: WalletHolding[]; otherTokens: number }>(`/api/wallet/${address}`),
+  matrix: () => get<Matrix & { at: number }>('/api/matrix'),
   calls: () => get<CallLogEntry[]>('/api/calls'),
   fundingHistory: (exchange: string, symbol: string) =>
     get<{ points: { t: number; apr: number }[]; source: string | null }>(

@@ -9,6 +9,7 @@ import { isAddress, mintDecimals, roundTrip, walletBalances } from './solana.ts'
 import { realizedDailyVol } from '../shared/carry.ts';
 import { statusFor } from '../shared/market-hours.ts';
 import { fundingHistory } from './funding-history.ts';
+import { buildMatrix } from '../shared/matrix.ts';
 import type { AssetDetail, WalletHolding } from '../shared/types.ts';
 
 const app = express();
@@ -95,6 +96,11 @@ app.get('/api/funding-history', wrap(async (req) => {
   const symbol = String(req.query.symbol ?? '');
   if (!/^[\w.:-]{1,40}$/.test(exchange) || !/^[\w.:/\[\]-]{1,40}$/.test(symbol)) throw new Error('bad exchange or symbol');
   return (await fundingHistory(exchange, symbol)) ?? { points: [], source: null, intervalHours: null };
+}));
+
+app.get('/api/matrix', wrap(async () => {
+  const s = await snapshot();
+  return { at: s.at, ...buildMatrix(s.rows, s.perps) };
 }));
 
 app.get('/api/calls', (_req, res) => res.json(callLog.slice(0, 100)));

@@ -13,7 +13,7 @@ const SOURCE_LABEL: Record<string, string> = {
   assumed: 'assumed',
 };
 
-export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; initialMint?: string; onClose: () => void }) {
+export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; initialMint?: string; initialVenueKey?: string; onClose: () => void }) {
   const { row, onClose } = props;
   const [detail, setDetail] = useState<AssetDetail>();
   const [err, setErr] = useState('');
@@ -34,7 +34,8 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
     setDetail(undefined); setErr('');
     api.asset(row.key).then((d) => {
       setDetail(d);
-      const pick = d.perps.filter((p) => p.rankable && p.solana).sort((a, b) => b.apr - a.apr)[0]
+      const wanted = props.initialVenueKey ? d.perps.find((p) => perpKey(p) === props.initialVenueKey) : undefined;
+      const pick = wanted ?? d.perps.filter((p) => p.rankable && p.solana).sort((a, b) => b.apr - a.apr)[0]
         ?? d.perps.filter((p) => p.rankable).sort((a, b) => b.apr - a.apr)[0]
         ?? d.perps[0];
       if (pick) setVenueKey(perpKey(pick));

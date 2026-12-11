@@ -6,6 +6,21 @@ import { AssetPanel } from './AssetPanel.tsx';
 import { WalletBar, type Wallet } from './Wallet.tsx';
 import { CallLog } from './CallLog.tsx';
 import { Highlights } from './Highlights.tsx';
+import { FundingMap } from './FundingMap.tsx';
+import { Spreads } from './Spreads.tsx';
+import { Method } from './Method.tsx';
+
+type Page = 'desk' | 'map' | 'spreads' | 'method';
+const PAGES: { id: Page; label: string }[] = [
+  { id: 'desk', label: 'Carry desk' },
+  { id: 'map', label: 'Funding map' },
+  { id: 'spreads', label: 'Venue spreads' },
+  { id: 'method', label: 'Method' },
+];
+const pageFromHash = (): Page => {
+  const h = location.hash.replace(/^#\/?/, '');
+  return (PAGES.find((p) => p.id === h)?.id ?? 'desk');
+};
 
 type Filter = 'all' | 'crypto' | 'tradfi';
 type SortKey = 'best' | 'oiw' | 'premium' | 'oi';
@@ -18,7 +33,15 @@ export function App() {
   const [filter, setFilter] = useState<Filter>('all');
   const [sort, setSort] = useState<SortKey>('best');
   const [solanaOnly, setSolanaOnly] = useState(false);
-  const [open, setOpen] = useState<{ key: string; sizeUsd?: number; mint?: string }>();
+  const [open, setOpen] = useState<{ key: string; sizeUsd?: number; mint?: string; venueKey?: string }>();
+  const [page, setPage] = useState<Page>(pageFromHash);
+
+  useEffect(() => {
+    const on = () => setPage(pageFromHash());
+    window.addEventListener('hashchange', on);
+    return () => window.removeEventListener('hashchange', on);
+  }, []);
+  const openAsset = (key: string, venueKey?: string) => setOpen({ key, venueKey });
   const [wallet, setWallet] = useState<Wallet>();
   const [showCalls, setShowCalls] = useState(false);
 
@@ -60,6 +83,18 @@ export function App() {
         </div>
         <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
       </header>
+
+      <nav className="tabs" aria-label="Pages">
+        {PAGES.map((p) => (
+          <a key={p.id} href={`#/${p.id === 'desk' ? '' : p.id}`} className={page === p.id ? 'on' : ''} aria-current={page === p.id ? 'page' : undefined}>{p.label}</a>
+        ))}
+      </nav>
+
+      {page === 'map' && <FundingMap onOpen={openAsset} />}
+      {page === 'spreads' && <Spreads onOpen={openAsset} />}
+      {page === 'method' && <Method />}
+
+      {page === 'desk' && (<>
 
       <section className="explainer">
         <p>
@@ -146,8 +181,10 @@ export function App() {
         </div>
       )}
 
+      </>)}
+
       {openRow && (
-        <AssetPanel key={open!.key + (open!.sizeUsd ?? '')} row={openRow} initialSizeUsd={open!.sizeUsd} initialMint={open!.mint}
+        <AssetPanel key={open!.key + (open!.sizeUsd ?? '') + (open!.venueKey ?? '')} row={openRow} initialSizeUsd={open!.sizeUsd} initialMint={open!.mint} initialVenueKey={open!.venueKey}
           onClose={() => setOpen(undefined)} />
       )}
 
