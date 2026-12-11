@@ -48,6 +48,8 @@ export interface FetchOpts {
   method?: 'GET' | 'POST';
   body?: unknown;
   ttlMs: number;
+  /** Never cache and never fall back to an old value (transactions, statuses). */
+  fresh?: boolean;
 }
 
 async function doFetch<T>(o: FetchOpts): Promise<T> {
@@ -81,6 +83,7 @@ async function doFetch<T>(o: FetchOpts): Promise<T> {
 
 /** Cached fetch. On error, serves the last good value if there is one. */
 export async function cachedJson<T>(o: FetchOpts): Promise<T> {
+  if (o.fresh) return doFetch<T>(o);
   const key = `${o.method ?? 'GET'} ${o.url} ${o.body ? JSON.stringify(o.body) : ''}`;
   const hit = cache.get(key);
   const now = Date.now();

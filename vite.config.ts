@@ -5,5 +5,5 @@ export default defineConfig({
   root: 'web',
   plugins: [react()],
   build: { outDir: '../dist', emptyOutDir: true },
-  server: { port: 5173, proxy: { '/api': 'http://localhost:8787' } },
+  server: { port: 5173, proxy: { '/api': 'http://localhost:8787', '/actions.json': 'http://localhost:8787', '/icon.svg': 'http://localhost:8787' } },
 });

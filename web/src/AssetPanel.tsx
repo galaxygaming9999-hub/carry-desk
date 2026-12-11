@@ -6,6 +6,7 @@ import { bps, pct, price, signedPct, tone, usd } from './format.ts';
 import { Sparkline } from './Sparkline.tsx';
 import { Icon } from './ui.tsx';
 import { Replay } from './Replay.tsx';
+import { BuyLeg } from './BuyLeg.tsx';
 
 const perpKey = (p: PerpRow) => `${p.exchangeId}:${p.symbol}`;
 
@@ -254,6 +255,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
                 )}
               </p>
               <Replay assetKey={row.key} perp={perp} mint={leg.mint} sizeUsd={size} spotRoundTrip={q && q.mint === leg.mint ? q.roundTrip : NaN} />
+              <BuyLeg mint={leg.mint} symbol={leg.symbol} sizeUsd={size} />
             </>
           ) : <p className="muted">Pick a venue above.</p>}
         </section>

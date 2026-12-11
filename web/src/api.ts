@@ -1,17 +1,25 @@
 import type { Matrix } from '../../shared/matrix.ts';
 import type { AssetRow, AssetDetail, QuoteResult, WalletHolding } from '../../shared/types.ts';
 
-async function get<T>(path: string): Promise<T> {
-  const r = await fetch(path);
+async function get<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(path, init);
   const body = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok || body?.error) throw new Error(body?.error ?? `HTTP ${r.status}`);
   return body as T;
 }
 
+const post = <T>(path: string, body: unknown) =>
+  get<T>(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+
 export interface BacktestData {
   spot: { t: number; v: number }[]; spotSource: string;
   perp: { t: number; v: number }[]; perpSource: string | null; perpProxy: boolean;
   funding: { t: number; v: number }[]; fundingSource: string | null;
+}
+
+export interface SwapTx {
+  transaction: string; lastValidBlockHeight: number; simulationError: string | null;
+  inUsd: number; outUnitsRaw: string; priceImpactPct: number; route: string[]; priorityFeeLamports: number;
 }
 
 export interface CallLogEntry { at: number; source: string; path: string; status: number | 'error'; ms: number }
@@ -25,6 +33,8 @@ export const api = {
   matrix: () => get<Matrix & { at: number }>('/api/matrix'),
   backtestData: (key: string, exchange: string, symbol: string, mint?: string) =>
     get<BacktestData>(`/api/backtest-data?key=${encodeURIComponent(key)}&exchange=${encodeURIComponent(exchange)}&symbol=${encodeURIComponent(symbol)}${mint ? `&mint=${mint}` : ''}`),
+  swapTx: (mint: string, usd: number, owner: string) => post<SwapTx>('/api/swap-tx', { mint, usd, owner }),
+  txStatus: (sig: string) => get<{ status: 'pending' | 'confirmed' | 'finalized' | 'failed' }>(`/api/tx/${sig}`),
   calls: () => get<CallLogEntry[]>('/api/calls'),
   fundingHistory: (exchange: string, symbol: string) =>
     get<{ points: { t: number; apr: number }[]; source: string | null }>(

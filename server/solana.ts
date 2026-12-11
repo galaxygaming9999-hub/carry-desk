@@ -16,7 +16,7 @@ setPacing('jupiter', 1_100);
 
 async function rpc<T>(method: string, params: unknown[], ttlMs: number): Promise<T> {
   const r = await cachedJson<{ result?: T; error?: { message: string } }>({
-    source: 'solana-rpc', url: RPC, logPath: method, method: 'POST', ttlMs,
+    source: 'solana-rpc', url: RPC, logPath: method, method: 'POST', ttlMs, fresh: ttlMs <= 1,
     body: { jsonrpc: '2.0', id: 1, method, params },
   });
   if (r.error) throw new Error(`RPC ${method}: ${r.error.message}`);
@@ -106,4 +106,60 @@ export async function mintFactsMany(mints: string[]): Promise<Map<string, MintFa
     });
   }
   return out;
+}
+
+export interface SwapTx {
+  /** Unsigned v0 transaction, base64. The user's wallet is the only signer. */
+  transaction: string;
+  lastValidBlockHeight: number;
+  /** Jupiter simulated the transaction for this wallet; non-null means it would fail as is. */
+  simulationError: string | null;
+  inUsd: number;
+  outUnitsRaw: string;
+  priceImpactPct: number;
+  route: string[];
+  priorityFeeLamports: number;
+}
+
+/**
+ * Build (never sign) a Jupiter swap of `usd` USDC into `mint` for `owner`. The browser hands the
+ * bytes to the user's wallet, which shows them and signs. Priority fee is capped at 0.001 SOL.
+ * Quotes expire after about 60 to 90 seconds, so callers should sign right away.
+ */
+export async function buildBuyTx(mint: string, usd: number, owner: string): Promise<SwapTx> {
+  if (!isAddress(mint) || !isAddress(owner)) throw new Error('bad address');
+  const q = await cachedJson<JupQuote & Record<string, unknown>>({
+    source: 'jupiter', ttlMs: 1, fresh: true,
+    url: `${JUP}/quote?inputMint=${USDC}&outputMint=${mint}&amount=${BigInt(Math.round(usd * 1e6))}&slippageBps=50&restrictIntermediateTokens=true`,
+    logPath: `/quote USDC→${mint.slice(0, 4)}… (for swap)`,
+  });
+  const r = await cachedJson<{
+    swapTransaction?: string; lastValidBlockHeight: number; prioritizationFeeLamports?: number;
+    simulationError?: { error?: string; errorCode?: string } | null; error?: string;
+  }>({
+    source: 'jupiter', ttlMs: 1, fresh: true, method: 'POST', url: `${JUP}/swap`, logPath: '/swap (unsigned tx)',
+    body: {
+      quoteResponse: q, userPublicKey: owner, wrapAndUnwrapSol: true, dynamicComputeUnitLimit: true,
+      prioritizationFeeLamports: { priorityLevelWithMaxLamports: { maxLamports: 1_000_000, priorityLevel: 'high' } },
+    },
+  });
+  if (!r.swapTransaction) throw new Error(r.error ?? 'Jupiter returned no transaction');
+  return {
+    transaction: r.swapTransaction, lastValidBlockHeight: r.lastValidBlockHeight,
+    simulationError: r.simulationError ? (r.simulationError.error ?? r.simulationError.errorCode ?? 'simulation failed') : null,
+    inUsd: usd, outUnitsRaw: q.outAmount, priceImpactPct: Number(q.priceImpactPct),
+    route: [...new Set(q.routePlan.map((x) => x.swapInfo.label))],
+    priorityFeeLamports: r.prioritizationFeeLamports ?? 0,
+  };
+}
+
+/** Status of a sent transaction, for the browser to poll. */
+export async function txStatus(signature: string): Promise<{ status: 'pending' | 'confirmed' | 'finalized' | 'failed'; err?: unknown }> {
+  if (!/^[1-9A-HJ-NP-Za-km-z]{64,88}$/.test(signature)) throw new Error('bad signature');
+  const r = await rpc<{ value: ({ confirmationStatus?: string; err: unknown } | null)[] }>(
+    'getSignatureStatuses', [[signature], { searchTransactionHistory: false }], 1);
+  const s = r.value[0];
+  if (!s) return { status: 'pending' };
+  if (s.err) return { status: 'failed', err: s.err };
+  return { status: s.confirmationStatus === 'finalized' ? 'finalized' : s.confirmationStatus === 'confirmed' ? 'confirmed' : 'pending' };
 }

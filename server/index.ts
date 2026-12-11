@@ -5,7 +5,8 @@ import { plan, poolOhlcv } from './coingecko.ts';
 import { callLog } from './http.ts';
 import { snapshot } from './markets.ts';
 import { historyFor, record } from './history.ts';
-import { isAddress, mintDecimals, roundTrip, walletBalances } from './solana.ts';
+import { buildBuyTx, isAddress, mintDecimals, roundTrip, txStatus, walletBalances } from './solana.ts';
+import { registerActions } from './actions.ts';
 import { realizedDailyVol } from '../shared/carry.ts';
 import { statusFor } from '../shared/market-hours.ts';
 import { fundingHistory } from './funding-history.ts';
@@ -16,6 +17,8 @@ import type { AssetDetail, WalletHolding } from '../shared/types.ts';
 const app = express();
 const portArg = process.argv.find((a) => a.startsWith("--port="))?.slice(7);
 const PORT = Number(portArg ?? process.env.PORT ?? 8787);
+app.set('trust proxy', true);
+app.use(express.json({ limit: '16kb' }));
 
 const wrap = (fn: (req: express.Request, res: express.Response) => Promise<unknown>) =>
   (req: express.Request, res: express.Response) => {
@@ -131,6 +134,20 @@ app.get('/api/matrix', wrap(async () => {
   const s = await snapshot();
   return { at: s.at, ...buildMatrix(s.rows, s.perps) };
 }));
+
+// Unsigned Jupiter swap (USDC -> the spot token) for the user's wallet to sign. Nothing is signed here.
+app.post('/api/swap-tx', wrap(async (req) => {
+  const { mint, usd, owner } = req.body ?? {};
+  const n = Number(usd);
+  if (!(n >= 5 && n <= 50_000)) throw new Error('amount must be between $5 and $50,000');
+  const s = await snapshot();
+  if (!s.rows.some((r) => r.spot.some((l) => l.mint === mint))) throw new Error('mint not in universe');
+  return buildBuyTx(String(mint), n, String(owner));
+}));
+
+app.get('/api/tx/:sig', wrap(async (req) => txStatus(req.params.sig)));
+
+registerActions(app);
 
 app.get('/api/calls', (_req, res) => res.json(callLog.slice(0, 100)));
 
