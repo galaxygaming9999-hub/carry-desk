@@ -1,0 +1,17 @@
+# Render blueprint: one web service that serves the API, the app and the Solana Blink.
+# New > Blueprint on render.com, pick this repository, paste your CoinGecko key when asked.
+services:
+  - type: web
+    name: carry-desk
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/meta
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: COINGECKO_API_KEY
+        sync: false
+      - key: COINGECKO_API_PLAN
+        value: pro
