@@ -19,7 +19,7 @@ export function Highlights(props: { rows: AssetRow[]; onOpen: (key: string) => v
   const prem = max(rows.filter((r) => r.spot[0]), (r) => Math.abs(r.spot[0].premium));
   if (prem) cards.push({
     title: 'Widest Solana premium', row: prem, value: signedPct(prem.spot[0].premium),
-    detail: `${prem.spot[0].symbol} vs perp index${prem.kind !== 'crypto' && prem.market.session !== 'open' ? ' · market closed' : ''}`,
+    detail: `${prem.spot[0].symbol} vs perp index${prem.kind !== 'crypto' && prem.market.session !== 'open' ? ', US market closed' : ''}`,
     tone: 'warn',
   });
 
@@ -29,7 +29,7 @@ export function Highlights(props: { rows: AssetRow[]; onOpen: (key: string) => v
       {cards.map((c) => (
         <button key={c.title} className="hl" onClick={() => onOpen(c.row.key)}>
           <span className="hl-title">{c.title}</span>
-          <span className="hl-main"><strong>{c.row.symbol}</strong> <span className={`hl-val ${c.tone ?? 'pos'}`}>{c.value}</span></span>
+          <span className="hl-main"><span className="hl-val">{c.value}</span><strong>{c.row.symbol}</strong></span>
           <span className="muted small">{c.detail}</span>
         </button>
       ))}

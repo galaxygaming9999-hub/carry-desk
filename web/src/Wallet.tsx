@@ -63,7 +63,7 @@ export function WalletBar(props: { wallet?: Wallet; onWallet: (w?: Wallet) => vo
             {wallet.holdings.map((h) => (
               <button key={h.mint} className="holding" onClick={() => onPlan(h.assetKey!, Math.max(10, Math.round(h.valueUsd ?? 0)), h.mint)}
                 title="Plan a hedge for this holding">
-                <strong>{h.symbol}</strong> {usd(h.valueUsd ?? NaN, { compact: true })} <span className="muted">· hedge →</span>
+                <strong>{h.symbol}</strong> {usd(h.valueUsd ?? NaN, { compact: true })} <span className="muted">Plan hedge</span>
               </button>
             ))}
           </div>

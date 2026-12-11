@@ -4,13 +4,16 @@ import { api } from './api.ts';
 import { ago, pct, usd } from './format.ts';
 import { venueName } from './venue-name.ts';
 
-/** Diverging color for an APR, capped at +/-40%. Uses the theme's pos/neg colors via color-mix. */
+/**
+ * Diverging fill (dataviz skill): blue pole when shorts are paid, red when they pay, neutral gray at zero.
+ * Linear in APR up to the +/-40% cap. Cells past 55% of the cap carry white text so the label stays readable.
+ */
+const CAP = 0.4;
+const weight = (apr: number) => Math.min(1, Math.abs(apr) / CAP);
 function cellStyle(apr: number): React.CSSProperties {
   if (!Number.isFinite(apr)) return {};
-  const w = Math.min(1, Math.abs(apr) / 0.4);
-  const pctMix = Math.round(8 + w * 52);
-  const c = apr >= 0 ? 'var(--pos)' : 'var(--neg)';
-  return { background: `color-mix(in srgb, ${c} ${pctMix}%, var(--panel))` };
+  const pole = apr >= 0 ? 'var(--div-pos)' : 'var(--div-neg)';
+  return { background: `color-mix(in oklab, ${pole} ${Math.round(weight(apr) * 100)}%, var(--div-mid))` };
 }
 
 export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => void }) {
@@ -45,10 +48,10 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
       </div>
       <div className="toolbar">
         <label className="check"><input type="checkbox" checked={onlyKnown} onChange={(e) => setOnlyKnown(e.target.checked)} /> Only venues with a confirmed funding interval</label>
-        <span className="legend">
-          <span className="sw" style={cellStyle(-0.4)} /> −40% <span className="sw" style={cellStyle(0)} /> 0 <span className="sw" style={cellStyle(0.4)} /> +40%
-          <span className="muted small"> · <i>italic</i> = interval assumed, not ranked</span>
+        <span className="legend" aria-label="Color scale from minus 40 to plus 40 percent APR">
+          <span>Shorts pay</span><span className="ramp-wrap"><span className="ramp" /><span className="ramp-ticks"><span>−40%</span><span>0</span><span>+40%</span></span></span><span>Shorts paid</span>
         </span>
+        <span className="muted small"><i>Italic with *</i>: funding interval not confirmed, so the APR may be off and the market is never ranked.</span>
       </div>
       <div className="tablewrap map">
         <table className="grid compact heat">
@@ -57,7 +60,7 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
               <th className="stick">Asset</th>
               {venues.map((v) => (
                 <th key={v.exchangeId} className="r" title={`${v.market}: ${v.assets} assets, ${usd(v.totalOiUsd, { compact: true })} open interest, interval ${v.intervalSource}`}>
-                  {venueName(v.market)}{v.solana && <span className="chip sol">SOL</span>}
+                  {venueName(v.market).replace(/\s*\(Solana\)$/, '').replace('Perpetuals V2', '')}{v.solana && <span className="chip sol">Solana</span>}
                 </th>
               ))}
             </tr>
@@ -66,13 +69,13 @@ export function FundingMap(props: { onOpen: (key: string, venueKey?: string) => 
             {m.rows.map((r) => (
               <tr key={r.key}>
                 <th className="stick" scope="row" onClick={() => props.onOpen(r.key)}>
-                  <span className="sym">{r.symbol}</span> <span className={`chip k-${r.kind}`}>{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span>
+                  <span className="sym">{r.symbol}</span> <span className="muted small">{r.kind === 'crypto' ? 'Crypto' : r.kind === 'etf' ? 'ETF' : r.kind === 'commodity' ? 'Gold' : 'Stock'}</span>
                 </th>
                 {venues.map((v) => {
                   const c = r.cells[v.exchangeId];
-                  if (!c) return <td key={v.exchangeId} className="r muted">·</td>;
+                  if (!c) return <td key={v.exchangeId} className="r empty" aria-label="not listed">–</td>;
                   return (
-                    <td key={v.exchangeId} className={`r heatcell ${c.rankable ? '' : 'unranked'}`} style={cellStyle(c.apr)} title={title(c)}
+                    <td key={v.exchangeId} className={`r heatcell ${c.rankable ? '' : 'unranked'} ${weight(c.apr) > 0.55 ? 'strong' : ''}`} style={cellStyle(c.apr)} title={title(c)}
                       onClick={() => props.onOpen(r.key, `${c.exchangeId}:${c.symbol}`)}>
                       {pct(c.apr, 1)}
                     </td>

@@ -55,9 +55,9 @@ export function Spreads(props: { onOpen: (key: string, venueKey?: string) => voi
               return (
                 <tr key={s.key} onClick={() => props.onOpen(s.key, `${s.short.exchangeId}:${s.short.symbol}`)}>
                   <td><span className="sym">{s.symbol}</span> <span className={`chip k-${s.kind}`}>{s.kind === 'crypto' ? 'Crypto' : s.kind === 'etf' ? 'ETF' : s.kind === 'commodity' ? 'Gold' : 'Stock'}</span></td>
-                  <td>{venueName(s.short.market)}{s.short.solana && <span className="chip sol">SOL</span>} <span className="pos small">{pct(s.short.apr, 1)}</span></td>
+                  <td>{venueName(s.short.market)}{s.short.solana && <span className="chip sol">SOL</span>} <span className="small">{pct(s.short.apr, 1)}</span></td>
                   <td>{venueName(s.long.market)}{s.long.solana && <span className="chip sol">SOL</span>} <span className={`small ${s.long.apr < 0 ? 'neg' : 'muted'}`}>{pct(s.long.apr, 1)}</span></td>
-                  <td className="r pos"><strong>{pct(s.spreadApr, 1)}</strong></td>
+                  <td className="r"><strong>{pct(s.spreadApr, 1)}</strong></td>
                   <td className="r hide-sm">{bps(s.feesFraction)}</td>
                   <td className="r hide-sm">{s.breakEvenDays.toFixed(1)} d</td>
                   <td className={`r ${net >= 0 ? 'pos' : 'neg'}`}>{usd(net, { signed: true })}</td>

@@ -4,6 +4,7 @@ import { carry, shortLiquidationMove, touchProbability } from '../../shared/carr
 import { api } from './api.ts';
 import { bps, pct, price, signedPct, tone, usd } from './format.ts';
 import { Sparkline } from './Sparkline.tsx';
+import { Icon } from './ui.tsx';
 
 const perpKey = (p: PerpRow) => `${p.exchangeId}:${p.symbol}`;
 
@@ -130,7 +131,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
               Reference {price(row.referencePrice)} · {row.referenceSource} · <span className={`dot s-${row.market.session}`} />{row.market.label}
             </p>
           </div>
-          <button className="ghost" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><Icon.Close /></button>
         </header>
 
         {closedWarning && (
@@ -166,7 +167,7 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
           </div>
           {detail && detail.closes.length > 1 && (
             <div className="chartrow">
-              <Sparkline points={detail.closes.map((c) => ({ t: c.t, v: c.c }))} height={56} />
+              <Sparkline points={detail.closes.map((c) => ({ t: c.t, v: c.c }))} height={72} label="Solana spot price, hourly" format={(v) => price(v)} />
               <span className="muted small">7 days, hourly · daily volatility {pct(detail.dailyVol, 2)} · {detail.volSource}</span>
             </div>
           )}
@@ -266,14 +267,14 @@ export function AssetPanel(props: { row: AssetRow; initialSizeUsd?: number; init
               <h4>Funding, last 7 days</h4>
               {h7 && venueHist ? (
                 <>
-                  <Sparkline points={venueHist.points.map((p) => ({ t: p.t, v: p.apr }))} height={44} zero />
+                  <Sparkline points={venueHist.points.map((p) => ({ t: p.t, v: p.apr }))} height={52} zero label="Settled funding APR" format={(v) => pct(v, 1) + " APR"} />
                   <p className="small">Average <strong className={tone(h7.mean)}>{pct(h7.mean, 1)}</strong> APR · range {pct(h7.min, 0)} to {pct(h7.max, 0)} ·
                     shorts paid <strong className={h7.negShare > 0.25 ? 'neg' : ''}>{pct(h7.negShare, 0)}</strong> of the time</p>
                   <p className="muted small">{h7.n} settled fundings from the {venueHist.source}.</p>
                 </>
               ) : hist.venue.length >= 2 ? (
                 <>
-                  <Sparkline points={hist.venue} height={44} zero />
+                  <Sparkline points={hist.venue} height={52} zero label="Recorded funding APR" format={(v) => pct(v, 1) + " APR"} />
                   <p className="small">Range {pct(hist.min, 1)} to {pct(hist.max, 1)} APR · negative {pct(hist.negShare, 0)} of the time</p>
                   <p className="muted small">This venue publishes no history we read; the server has recorded CoinGecko's rate every 10 minutes for {hist.spanH.toFixed(1)}h.</p>
                 </>

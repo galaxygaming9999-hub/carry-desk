@@ -9,6 +9,7 @@ import { Highlights } from './Highlights.tsx';
 import { FundingMap } from './FundingMap.tsx';
 import { Spreads } from './Spreads.tsx';
 import { Method } from './Method.tsx';
+import { FundingBar, Icon, SkeletonRows, ThemeToggle } from './ui.tsx';
 
 type Page = 'desk' | 'map' | 'spreads' | 'method';
 const PAGES: { id: Page; label: string }[] = [
@@ -75,13 +76,16 @@ export function App() {
     <div className="app">
       <header className="top">
         <div className="brand">
-          <span className="logo" aria-hidden>≡</span>
+          <span className="logo"><Icon.Logo /></span>
           <div>
             <h1>Carry Desk</h1>
-            <p className="sub">Funding and basis for crypto and tokenized stocks, with the spot leg on Solana</p>
+            <p className="sub">Funding carry for crypto and tokenized stocks, with the spot leg on Solana</p>
           </div>
         </div>
-        <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
+        <div className="top-right">
+          <WalletBar wallet={wallet} onWallet={setWallet} onPlan={(key, sizeUsd, mint) => setOpen({ key, sizeUsd, mint })} />
+          <ThemeToggle />
+        </div>
       </header>
 
       <nav className="tabs" aria-label="Pages">
@@ -96,12 +100,16 @@ export function App() {
 
       {page === 'desk' && (<>
 
-      <section className="explainer">
-        <p>
-          <strong>The trade:</strong> buy the token on Solana and short the same asset's perpetual future. Price moves cancel out;
-          you collect funding when it is positive. The desk shows what that pays after Solana swap costs and perp fees,
-          and what can go wrong.
+      <section className="intro">
+        <p className="trade">
+          <span className="leg-tok"><span className="leg-dir">Long</span> the token on Solana</span>
+          <span className="op" aria-hidden>+</span>
+          <span className="leg-tok"><span className="leg-dir">Short</span> the same asset's perp</span>
+          <span className="op" aria-hidden>=</span>
+          <span className="leg-tok out">price risk cancels, funding remains</span>
         </p>
+        <p className="muted">When funding is positive, longs pay shorts every interval. The desk shows what that pays after Solana swap costs
+          and perp fees, for crypto and for tokenized stocks, and what can go wrong.</p>
       </section>
 
       {rows.length > 0 && <Highlights rows={rows} onOpen={(key) => setOpen({ key })} />}
@@ -127,11 +135,14 @@ export function App() {
             <option value="oi">Open interest</option>
           </select>
         </label>
-        <span className="muted small grow-right">{at ? `Updated ${ago(at)}` : 'Loading…'}</span>
+        <span className="muted small grow-right live">{at ? `Updated ${ago(at)}` : 'Loading'}</span>
       </div>
 
       {error && <div className="banner bad">Could not load market data: {error}</div>}
-      {!rows.length && !error && <div className="loading">Loading perps and Solana pools from CoinGecko… the first load can take a minute without an API key.</div>}
+      {!rows.length && !error && (<>
+        <p className="muted small">Loading perps and Solana pools from CoinGecko. The first load can take a minute without an API key.</p>
+        <SkeletonRows cols={5} />
+      </>)}
 
       {rows.length > 0 && (
         <div className="tablewrap">
@@ -167,10 +178,10 @@ export function App() {
                         <div className="muted small">{usd(leg.pool.reserveUsd, { compact: true })} pool</div></>) : '–'}
                     </td>
                     <td className={`r ${Math.abs(leg?.premium ?? 0) > 0.005 ? 'warn' : ''}`}>{leg ? signedPct(leg.premium) : '–'}</td>
-                    <td className={`r hide-sm ${tone(r.oiWeightedApr)}`}>{pct(r.oiWeightedApr, 1)}</td>
+                    <td className={`r hide-sm ${r.oiWeightedApr < 0 ? 'neg' : ''}`}>{pct(r.oiWeightedApr, 1)}</td>
                     <td className="r">
-                      {best ? (<><div className={tone(best.apr)}>{pct(best.apr, 1)}</div>
-                        <div className="muted small">{best.market}{best.solana && !solanaOnly ? ' · Solana' : ''}</div></>) : <span className="muted">none liquid</span>}
+                      {best ? (<><div className="apr-cell"><FundingBar apr={best.apr} /><span className={best.apr < 0 ? 'neg' : ''}>{pct(best.apr, 1)}</span></div>
+                        <div className="muted small">{best.market}{best.solana && !solanaOnly && <span className="chip sol">Solana</span>}</div></>) : <span className="muted">No liquid perp</span>}
                     </td>
                     <td className="r hide-sm"><span title="liquid with known interval / total">{r.rankableCount}</span><span className="muted"> / {r.perpCount}</span></td>
                   </tr>
@@ -191,7 +202,7 @@ export function App() {
       <footer className="foot">
         <p>
           <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko</a>
-          {meta ? ` · ${meta.dataSource}` : ''} · Swap quotes by Jupiter · Wallet data from Solana RPC ·{' '}
+          {meta ? `, ${meta.dataSource}` : ''}. Swap quotes by Jupiter. Wallet data from Solana RPC.{' '}
           <button className="linkish" onClick={() => setShowCalls((s) => !s)}>{showCalls ? 'Hide' : 'Show'} API calls</button>
         </p>
         <p className="muted small">
