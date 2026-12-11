@@ -7,7 +7,11 @@ import { cachedJson, setPacing } from './http.ts';
 export type Plan = 'pro' | 'demo' | 'public';
 
 const key = process.env.COINGECKO_API_KEY?.trim() ?? '';
-export const plan: Plan = ((process.env.COINGECKO_API_PLAN?.trim() as Plan) || (key ? 'pro' : 'public'));
+// A plan without a key (e.g. a host where the key was not pasted yet) falls back to the keyless API.
+export const plan: Plan = key ? ((process.env.COINGECKO_API_PLAN?.trim() as Plan) || 'pro') : 'public';
+if (!key && process.env.COINGECKO_API_PLAN?.trim() && process.env.COINGECKO_API_PLAN.trim() !== 'public') {
+  console.warn(`COINGECKO_API_PLAN=${process.env.COINGECKO_API_PLAN} but COINGECKO_API_KEY is empty: using the keyless public API.`);
+}
 
 const base = plan === 'pro' ? 'https://pro-api.coingecko.com/api/v3' : 'https://api.coingecko.com/api/v3';
 const onchainBase = plan === 'public' ? 'https://api.geckoterminal.com/api/v2' : `${base}/onchain`;

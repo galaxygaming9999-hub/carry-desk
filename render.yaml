@@ -2,7 +2,9 @@
 # New > Blueprint on render.com, pick this repository, paste your CoinGecko key when asked.
 services:
   - type: web
-    name: carry-desk
+    name: carry-desk-eu
+    # Frankfurt: Binance, Bybit and KuCoin block US servers (HTTP 451/403), which hid them from the ranking.
+    region: frankfurt
     runtime: node
     plan: free
     buildCommand: npm ci --include=dev && npm run build
