@@ -4,30 +4,39 @@
 
 Buy a token on Solana, short the same asset's perpetual future, and the price moves cancel out:
 what is left is funding. Carry Desk finds where that pays, for SOL and BTC as much as for
-TSLAx and NVDAx, and shows what it pays *after* Solana swap costs and perp fees, and what can go wrong.
+TSLAx and NVDAx, and shows what it pays *after* Solana swap costs and perp fees, what it would have
+paid over the last 7 days, and what can go wrong.
 
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, *Trading & Financial Markets* track.
 Data by [CoinGecko](https://www.coingecko.com/en/api).
 
-> Screenshots: `docs/screenshots/` (overview, asset panel, carry calculator, risk).
-
 ## What it does
 
-For 11 crypto assets and 14 stocks, ETFs and gold that have a token on Solana:
+25 assets (11 crypto, 11 stocks, 2 ETFs, gold) that have a token on Solana, across about 1,800 perp
+markets on 19 major venues:
 
-1. **Overview.** Solana spot price, premium over the perp index, market-wide funding (open-interest weighted),
-   and the best venue, with a filter for venues that settle on Solana (Pacifica, Phoenix, Backpack, BULK, GMX on Solana).
-2. **Funding by venue.** Every perp market CoinGecko lists for the asset (up to 150), with its funding rate,
-   funding interval, APR, basis, open interest, and why a market is or is not ranked.
-3. **What the carry pays.** For a size and holding period: funding income, the real Solana round trip
-   (a live Jupiter buy-then-sell quote, measured against the CoinGecko pool price), perp fees, and the net
-   result whether the spot/perp gap stays or closes. Plus how many days of funding pay back the costs.
-4. **Risk.** Liquidation distance of the short and the chance of touching it in the holding period
-   (from the pool's realized volatility), funding stability since the server started recording,
-   size against pool and open interest, tokenized-asset issuer risk, and **US market hours**: when the
-   stock market is closed, stock perps' index prices go stale and tokenized stocks can gap at the open.
-5. **Your wallet.** Connect Phantom, Solflare or Backpack (or paste an address). The desk reads your
-   balances, including Token-2022 tokens such as xStocks, and offers a hedge plan sized to each holding.
+1. **Carry desk.** For each asset: Solana spot price (per share for tokenized stocks), premium over the perp
+   index, market-wide funding (open-interest weighted) and the best venue, with a filter for trades where
+   both legs settle on Solana (Pacifica, Phoenix, Backpack, BULK, GMX on Solana).
+2. **Funding map.** Asset × venue heatmap of funding APR, on a diverging scale (blue: shorts are paid,
+   red: shorts pay). Markets whose numbers can't be trusted are shown in italics and never ranked. Click
+   any cell to plan the trade on that venue.
+3. **Venue spreads.** Short where funding is highest, long where it is lowest: the cross-venue spread for
+   every asset, net of four taker fills, with break-even days and a size/period calculator.
+4. **Asset panel.**
+   - **What the carry pays:** funding income at today's rate or the 7-day average, the real Solana round trip
+     (live Jupiter buy-then-sell quote for your size), perp fees, and the net result whether the spot/perp gap
+     stays or closes.
+   - **The last 7 days, replayed:** the same position run hour by hour over real data. Funding the venue
+     actually settled, the hedge result as the gap moved, costs, the worst dip, and the gap range.
+   - **Risk:** liquidation distance of the short and the chance of touching it, 7 days of settled funding
+     from the venue, size against pool liquidity and open interest, issuer risk, and **US market hours**
+     (stock perps' index goes stale and tokens can gap at the open).
+   - **Open the Solana leg:** buy the token from your own wallet (see *How Solana is used*).
+5. **Your wallet.** Connect Phantom, Solflare or Backpack, or paste an address. Balances include Token-2022
+   tokens such as xStocks, valued per share, and each holding gets a hedge plan.
+6. **Method.** Every source, formula and rule, on one page in the app.
+7. **CSV export** of the desk, the funding map and the spreads.
 
 ## Are the numbers right?
 
@@ -35,41 +44,56 @@ This track asks that question, so here is where each number comes from and what 
 
 | Number | Source | Care taken |
 |---|---|---|
-| Funding rate | CoinGecko `/derivatives` | Reported in percent **per the venue's own interval**, which CoinGecko does not state. Binance intervals (1h/4h/8h) are read per market from Binance's API. Hyperliquid, Pacifica and Backpack were checked against the venues' own APIs (`npm run verify:funding`). Every other venue is shown with **"interval assumed"** and is never ranked, because a wrong interval changes the APR by up to 8×. |
-| APR | computed | `rate% / 100 / intervalHours × 8760`, simple, not compounded. Tested in `test/carry.test.ts`. |
-| Contract size | computed | Perps quoted per 1,000 or 1,000,000 tokens (`1000BONK`, `kPEPE`) are normalized. Any perp whose index is >20% from the reference is flagged *unit mismatch* and never ranked. |
+| Funding rate | CoinGecko `/derivatives` | Reported in percent **per the venue's own interval**, which CoinGecko does not state. A wrong interval changes the APR by up to 8×, so every venue was checked (table below). Markets whose interval or rate is not confirmed are shown but never ranked. |
+| APR | computed | `rate% / 100 / intervalHours × 8760`, simple, not compounded. Tested. |
+| Tokenized-stock price | Solana mint + CoinGecko onchain | xStocks and Ondo tokens pay dividends by raising a Token-2022 *scaled UI amount* multiplier, so a pool prices `multiplier × share`. The desk reads each mint's multiplier (and scheduled changes) over RPC and divides. Without it, SPYx showed a +1% "premium" that was really dividends. |
+| Contract size | computed | Perps quoted per 1,000 or 1,000,000 tokens (`1000BONK`, `kPEPE`) are normalized. Any perp whose index is >20% from the reference is flagged *unit mismatch*. Coin-margined markets are excluded. |
 | Reference price | CoinGecko `/derivatives` | Median index price of the liquid perps (open interest ≥ $250k, recently traded). |
-| Solana spot price | CoinGecko onchain `/tokens/multi?include=top_pools` | The most-traded pool with ≥ $100k liquidity, preferring USDC/USDT/SOL pairs. Tokens priced >20% from the reference (different unit) are dropped. |
-| Basis | computed | `perp price / index − 1`, computed here (not CoinGecko's `basis` field). |
-| Swap cost | Jupiter quote API | Real buy-then-sell route for your size; cost includes fees, price impact and routing. |
+| Solana spot price | CoinGecko onchain `/tokens/multi?include=top_pools`, `/pools/multi` | Pool with ≥ $100k liquidity and ≥ $1k 24h volume, preferring USDC/USDT/SOL pairs. Stale pools are dropped. |
+| Swap cost | Jupiter quote API | Real buy-then-sell route for your size: fees, price impact and routing included. |
 | Volatility | CoinGecko onchain pool OHLCV | 168 hourly candles of the main Solana pool, daily σ of log returns. |
 | Liquidation | computed | Isolated short: `(1/L − mmr) / (1 + mmr)`; touch probability by the reflection principle under driftless GBM. Ignores jumps, which is why stock gaps get their own warning. |
-| Funding history | recorded by this server | CoinGecko serves current funding only, so the server records a snapshot every 10 minutes. |
+| 7-day funding | venue APIs (14 venues) | Settled funding, converted with the same interval. |
+| 7-day replay | CoinGecko OHLCV + Binance/Hyperliquid candles + venue funding | Run by `shared/backtest.ts` (tested). When a venue has no public candles, the deepest Binance or Hyperliquid market of the same asset marks the short, and the panel says so. |
 
-What the calculator assumes, and says so on screen: funding stays at today's rate for the whole period
-(it will not); taker fees at the base tier; the maintenance margin you enter.
+### Funding intervals, venue by venue
+
+| Venue | Interval | How it was confirmed |
+|---|---|---|
+| Binance, Bybit, Bitget, KuCoin | 1h/2h/4h/8h per market | Read at runtime from the venue's API |
+| Hyperliquid (incl. stock perps), Pacifica, Backpack, Phoenix, BULK, Lighter, dYdX, Kraken, GMX on Solana | 1h | CoinGecko rate compared with the venue's own settled funding |
+| Gate, MEXC, Aster | per market | Interval read from the venue, but CoinGecko's rate disagreed with the venue's: flagged *rate unconfirmed*, never ranked |
+| OKX and the rest | assumed 8h | Not confirmed, never ranked |
+
+What the calculator assumes, and says so on screen: funding stays at the chosen rate (it will not); taker fees
+at the base tier; the maintenance margin you enter.
 
 ## How CoinGecko API is used
 
 CoinGecko data drives every screen. Endpoints (`server/coingecko.ts`):
 
-- `GET /derivatives?coin_ids=…&rwa_ids=…&contract_type=perpetual` — all perp tickers for the universe: funding, price, index, open interest. The core of the app.
-- `GET /rwas/list` and `GET /rwas/{id}?tokens=true` — finds each stock/ETF/gold asset and its tokenized versions, with their **Solana mint addresses** (xStocks, Ondo, Backpack…). This is how a TSLA perp is matched to TSLAx on Solana.
-- `GET /coins/list?include_platform=true` — Solana mints for the crypto assets.
-- `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools` — Solana spot price and pool liquidity for every token in two calls.
-- `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour` — 7 days of hourly candles for volatility and the price chart.
-- `GET /simple/price` — fallback reference price for crypto.
+- `GET /derivatives?coin_ids=…&rwa_ids=…&contract_type=perpetual`: all perp tickers for the universe (funding, price, index, open interest). The core of the app.
+- `GET /rwas/list` and `GET /rwas/{id}?tokens=true`: each stock/ETF/gold asset and its tokenized versions, with their **Solana mint addresses** (xStocks, Ondo…). This is how a TSLA perp is matched to TSLAx on Solana.
+- `GET /coins/list?include_platform=true`: Solana mints for the crypto assets.
+- `GET /onchain/networks/solana/tokens/multi/{mints}?include=top_pools` and `/pools/multi/{pools}`: Solana spot price, liquidity and volume.
+- `GET /onchain/networks/solana/pools/{pool}/ohlcv/hour`: 7 days of hourly candles for volatility, charts and the replay.
+- `GET /simple/price`: fallback reference price for crypto.
 
-The app works with the keyless public API (slowly), a free Demo key, or a paid key (`.env`). Responses
-are cached, paced per plan, and the last good snapshot is kept on disk so a restart serves data at once.
-**Show API calls** at the bottom of the page lists every upstream request with its status and timing.
+Works with the keyless public API (slowly), a free Demo key, or a paid key (`.env`). Responses are cached and
+paced per plan, and the last good snapshot is kept on disk so a restart serves data at once.
+**Show API calls** at the bottom of the page lists every upstream request with status and timing.
 
 ## How Solana is used
 
-- **The spot leg is on Solana.** Every asset's spot price, liquidity and volatility come from Solana DEX pools (Raydium, Orca, Meteora…).
-- **Real execution cost on Solana.** The round trip is priced with live Jupiter routes for the exact size.
-- **Wallet.** Connect a Solana wallet (Phantom, Solflare, Backpack) or paste an address; balances are read over Solana RPC, including **Token-2022** accounts, which is where xStocks live. Holdings become one-click hedge plans.
-- **Solana perp venues.** Pacifica, Phoenix, Backpack, BULK and GMX on Solana are tagged, and *Both legs on Solana* ranks only those.
+- **The spot leg is on Solana.** Spot price, liquidity, volatility and the replay come from Solana DEX pools.
+- **Token-2022 read on chain.** Scaled-UI-amount multipliers and transfer fees of xStocks and Ondo mints (`getMultipleAccounts`).
+- **Real execution on Solana.** The round trip is priced with live Jupiter routes for the exact size. **Open the Solana leg**
+  builds an unsigned Jupiter swap for your wallet, simulated for that wallet first; your wallet (any Wallet Standard
+  wallet: Phantom, Solflare, Backpack…) shows it, signs and sends it. The server never holds keys.
+- **Solana Actions (Blinks).** `GET /actions.json` and `GET/POST /api/actions/buy/{asset}` (e.g. `/api/actions/buy/rwa%3Anvidia`)
+  let any Blink client buy the Solana leg with the current best funding in the description.
+- **Wallet.** Balances over Solana RPC, including Token-2022 accounts; holdings become hedge plans.
+- **Solana perp venues.** Pacifica, Phoenix, Backpack, BULK and GMX on Solana are tagged; *Both legs on Solana* ranks only those.
 
 ## Run it
 
@@ -88,20 +112,23 @@ data is served from the saved snapshot while it refreshes in the background.
 Other commands:
 
 ```bash
-npm test                  # math and contract-size tests
+npm test                  # 31 tests: APR, carry, contract sizes, venue intervals, matrix, backtest, Token-2022, CSV
 npm run typecheck
-npm run verify:funding    # compare CoinGecko funding with Hyperliquid, Pacifica, Backpack and Binance
-npm run build && npm start   # production: one server on $PORT serving the API and the app
+npm run verify:funding    # compare CoinGecko funding with the venues' own APIs
+npm run check:replay      # with the dev server running: 7-day replays for a few markets
+npm run build && npm start   # production: one server on $PORT serving the API, the app and the Blink
 ```
 
 ## Project layout
 
 ```
-server/   API server: CoinGecko client, universe, market snapshot, venues, Solana RPC + Jupiter, history
-shared/   pure math (carry, APR, volatility, liquidation) and market hours, used by server and browser
-web/      React app
+server/   API: CoinGecko client, universe, snapshot, venues and intervals, funding history, perp candles,
+          Solana RPC + Jupiter (quotes, swap transactions), Solana Actions
+shared/   pure, tested logic used by server and browser: carry math, backtest, funding matrix and spreads,
+          Token-2022 multiplier, market hours, CSV
+web/      React app (desk, funding map, spreads, method, asset panel, wallet)
 test/     node:test unit tests
-scripts/  verify-funding.ts
+scripts/  verify-funding.ts, bt-check.ts
 ```
 
 ## Built during the hackathon
@@ -110,5 +137,6 @@ Everything in this repository was written from 10 December 2026 onwards for this
 
 ## Not investment advice
 
-A research tool. It never signs or sends transactions. Funding rates change every interval, tokenized
-stocks carry issuer risk, and the hedge has two legs on two venues that can fail separately.
+A research tool. The only transaction it builds is the Solana spot swap, and only your wallet can sign it.
+Funding rates change every interval, tokenized stocks carry issuer risk, and the hedge has two legs on two
+venues that can fail separately.

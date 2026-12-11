@@ -57,6 +57,29 @@ export function Method() {
         <li><span className="chip src-checked">checked vs venue</span> CoinGecko's rate compared with the venue's own; units and interval match.</li>
         <li><span className="chip src-assumed">assumed</span> not confirmed. Shown, never ranked, never used for "best" or for spreads.</li>
       </ul>
+      <table className="grid compact">
+        <thead><tr><th>Venue</th><th>Interval</th><th>How it was confirmed</th></tr></thead>
+        <tbody>
+          <tr><td>Binance, Bybit, Bitget, KuCoin</td><td>1h, 2h, 4h or 8h per market</td><td>Read at runtime from each venue's contract or funding-info API</td></tr>
+          <tr><td>Hyperliquid (including stock perps), Pacifica, Backpack, Phoenix, BULK, Lighter, dYdX, Kraken, GMX on Solana</td><td>1h</td><td>CoinGecko's rate compared with the venue's own settled funding</td></tr>
+          <tr><td>Gate, MEXC, Aster</td><td>per market</td><td>Interval read from the venue, but CoinGecko's rate did not match the venue's own, so these are flagged <em>rate unconfirmed</em> and never ranked</td></tr>
+          <tr><td>OKX and others</td><td>assumed 8h</td><td>Not confirmed; never ranked</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Tokenized stocks pay dividends by changing a multiplier</h3>
+      <p>xStocks and Ondo tokens are Token-2022 mints with a <em>scaled UI amount</em> extension. When the stock pays a dividend, the token is not
+        airdropped more shares; its multiplier rises, so one raw token is worth <code>multiplier</code> shares. A DEX pool prices the raw token, so its
+        price is <code>multiplier × share price</code>. The desk reads each mint's multiplier (and any scheduled change) from Solana and divides,
+        so the premium, the calculator and the wallet value are per share. Without this, SPYx showed a premium of about 1% that was really
+        two years of dividends.</p>
+
+      <h3>The 7-day replay</h3>
+      <p>The asset panel replays your position over the last 7 days, hour by hour: the Solana pool's hourly closes (per share), the perp's
+        hourly mark price (Binance mark-price klines or Hyperliquid candles; for venues without public candles, the deepest Binance or
+        Hyperliquid market of the same asset is used and named as a proxy), and the funding each venue actually settled. Funding is paid on
+        the short's notional at each settlement. The result separates funding, the hedge (the spot/perp gap moving) and costs.
+        It is run in your browser by the same tested function as <code>npm test</code>.</p>
 
       <h3>Which markets are ranked</h3>
       <p>A market is ranked only if it has open interest of at least $250k, traded in the last 2 hours, trades within 5% of its index, has a confirmed
@@ -72,7 +95,8 @@ export function Method() {
       <ul>
         <li>It does not predict funding. Rates reset every interval; today's rate and the 7-day average are both just references.</li>
         <li>It does not see your fee tier, borrow costs, or the venue's exact margin rules.</li>
-        <li>It does not move money. Any transaction is built for your wallet to review and sign.</li>
+        <li>It does not move money. The only transaction it builds is the Jupiter swap for the Solana leg, simulated for your wallet first,
+          which your wallet shows and you sign. The perp short is opened by you on the venue.</li>
       </ul>
       <p className="muted small">Not investment advice. <a href="https://www.coingecko.com/en/api" target="_blank" rel="noreferrer">Data by CoinGecko</a>.</p>
     </section>

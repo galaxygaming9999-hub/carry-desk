@@ -10,7 +10,8 @@
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc -p .",
-    "verify:funding": "tsx --env-file-if-exists=.env scripts/verify-funding.ts"
+    "verify:funding": "tsx --env-file-if-exists=.env scripts/verify-funding.ts",
+    "check:replay": "tsx scripts/bt-check.ts"
   },
   "license": "MIT",
   "type": "module",
