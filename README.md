@@ -2,6 +2,8 @@
 
 **Funding and basis for crypto and tokenized stocks, with the spot leg on Solana.**
 
+**Live: https://carry-desk-eu.onrender.com** (free hosting: the first visit after a quiet spell takes about a minute to wake up)
+
 Buy a token on Solana, short the same asset's perpetual future, and the price moves cancel out:
 what is left is funding. Carry Desk finds where that pays, for SOL and BTC as much as for
 TSLAx and NVDAx, and shows what it pays *after* Solana swap costs and perp fees, what it would have
