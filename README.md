@@ -2,7 +2,9 @@
 
 **Funding and basis for crypto and tokenized stocks, with the spot leg on Solana.**
 
-**Live: https://carry-desk-eu.onrender.com** (free hosting: the first visit after a quiet spell takes about a minute to wake up)
+**Live: https://carry-desk-eu.onrender.com** · **Demo video (2:36):** _link coming_
+
+![Carry Desk: the desk, with the departure board of upcoming funding payments](docs/desk.png)
 
 Buy a token on Solana, short the same asset's perpetual future, and the price moves cancel out:
 what is left is funding. Carry Desk finds where that pays, for SOL and BTC as much as for
@@ -12,14 +14,32 @@ paid over the last 7 days, and what can go wrong.
 Built for the CoinGecko API × Superteam **Long Tail** hackathon, *Trading & Financial Markets* track.
 Data by [CoinGecko](https://www.coingecko.com/en/api).
 
+### In one minute
+
+1. Open the site. The **departure board** lists the best-paying carries in the order their next funding
+   payment lands; a payment minutes away shows *Boarding*.
+2. Click any asset (try COIN, NVDA or SOL). The panel walks the trade in four steps: the **spot leg** on Solana,
+   the **short leg** on every venue with its payment timetable, **what it pays** at your size after a real Jupiter
+   quote and perp fees, and the **risk**.
+3. Read the **7-day replay** under the calculator: the same position run over last week's real data, including
+   the funding the venue actually settled. It is often negative, and the app says so.
+4. If it still looks good, **open the Solana leg** from your own wallet, or share the Blink.
+
 ## What it does
 
 25 assets (11 crypto, 11 stocks, 2 ETFs, gold) that have a token on Solana, across about 1,800 perp
 markets on 19 major venues:
 
 1. **Carry desk.** For each asset: Solana spot price (per share for tokenized stocks), premium over the perp
-   index, market-wide funding (open-interest weighted) and the best venue, with a filter for trades where
-   both legs settle on Solana (Pacifica, Phoenix, Backpack, BULK, GMX on Solana).
+   index, market-wide funding (open-interest weighted), the best venue and **when it pays** (a 24-hour
+   strip of settlement times and a countdown to the next one), with a filter for trades where both legs
+   settle on Solana (Pacifica, Phoenix, Backpack, BULK, GMX on Solana). Search by asset, name or Solana
+   token symbol (`nvda`, `TSLAx`).
+   - **Departure board:** the seven best carries, ordered by their next payment, with a split-flap UTC clock.
+     A short must be open at settlement to collect, so the board tells you what is about to pay.
+   - **Leaders:** top crypto funding, top stock funding, best both-legs-on-Solana trade, widest Solana premium.
+   - **Units:** venues quote funding per 1h, 4h or 8h. Switch every number between APR, % per 8h and basis
+     points per 8h; the choice is remembered.
 2. **Funding map.** Asset × venue heatmap of funding APR, on a diverging scale (blue: shorts are paid,
    red: shorts pay). Markets whose numbers can't be trusted are shown in italics and never ranked. Click
    any cell to plan the trade on that venue.
@@ -48,6 +68,7 @@ This track asks that question, so here is where each number comes from and what 
 |---|---|---|
 | Funding rate | CoinGecko `/derivatives` | Reported in percent **per the venue's own interval**, which CoinGecko does not state. A wrong interval changes the APR by up to 8×, so every venue was checked (table below). Markets whose interval or rate is not confirmed are shown but never ranked. |
 | APR | computed | `rate% / 100 / intervalHours × 8760`, simple, not compounded. Tested. |
+| Next payment | computed | From the confirmed interval, assuming settlements on UTC-aligned boundaries (00:00, 08:00, 16:00 for 8h). Most venues do this; the board says it is an assumption. |
 | Tokenized-stock price | Solana mint + CoinGecko onchain | xStocks and Ondo tokens pay dividends by raising a Token-2022 *scaled UI amount* multiplier, so a pool prices `multiplier × share`. The desk reads each mint's multiplier (and scheduled changes) over RPC and divides. Without it, SPYx showed a +1% "premium" that was really dividends. |
 | Contract size | computed | Perps quoted per 1,000 or 1,000,000 tokens (`1000BONK`, `kPEPE`) are normalized. Any perp whose index is >20% from the reference is flagged *unit mismatch*. Coin-margined markets are excluded. |
 | Reference price | CoinGecko `/derivatives` | Median index price of the liquid perps (open interest ≥ $250k, recently traded). |
@@ -69,6 +90,11 @@ This track asks that question, so here is where each number comes from and what 
 
 What the calculator assumes, and says so on screen: funding stays at the chosen rate (it will not); taker fees
 at the base tier; the maintenance margin you enter.
+
+| | |
+|---|---|
+| ![Asset panel: spot leg on Solana and every venue's funding with its payment timetable](docs/panel.png) | ![What the carry pays after Jupiter and perp fees, and the 7-day replay](docs/panel-pays.png) |
+| ![Funding map: every asset on every venue](docs/map.png) | ![Cross-venue funding spreads](docs/spreads.png) |
 
 ## How CoinGecko API is used
 
