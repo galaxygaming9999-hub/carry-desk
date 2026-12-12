@@ -2,7 +2,7 @@
 
 **Funding and basis for crypto and tokenized stocks, with the spot leg on Solana.**
 
-**Live: https://carry-desk-eu.onrender.com** · **Demo video (2:36):** _link coming_
+**Live: https://carry-desk-eu.onrender.com** · **Demo video (2:36): https://youtu.be/psxTxraSbX4**
 
 ![Carry Desk: the desk, with the departure board of upcoming funding payments](docs/desk.png)
 
